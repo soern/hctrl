@@ -14,9 +14,9 @@ SRC += homectrl.c
 LIBS :=
 
 MODULES := ../../common 
-MODULES += lib/1wire
+MODULES += ../lib/1wire
 #MODULES += lib/uart
-MODULES += lib/AVR-UART-lib
+MODULES += ../lib/AVR-UART-lib
 -include $(patsubst %, %/module.mk, $(MODULES))
 
 
