@@ -8,12 +8,68 @@
 #define HCTRL_RX_DATA_READY 1
 #define HCTRL_RX_DATA_NONE  0
 
-uint8_t homectrl_rx_handler ()
+
+void homectrl_init (homectrl_ctx_t *ctx)
+{
+	_homectrl_reset_rxbuf (ctx);
+	ctx->expect_len = 0;
+}
+
+void _homectrl_reset_rxbuf (homectrl_ctx_t *ctx)
+{
+	uint8_t i;
+	for (i=0; i<sizeof(ctx->rxbuf); i++)
+		ctx->rxbuf[i] = 0x00;
+	ctx->rxbuf_len = 0;
+}
+
+
+/* an attempt to recover from a garbled buffer:
+ *
+ * 1) try to find a preamble
+ * 2) move buffer to start of preamble
+ * 
+ * if no preamble is found, clear rx buffer completely
+ */
+void _homectrl_align_rxbuf (homectrl_ctx_t *ctx)
+{
+	uint8_t pre_offset;
+	uint8_t pre_found = 0;
+	uint8_t i;
+
+	for (pre_offset = 1; pre_offset < ctx->rxbuf_len; pre_offset++)
+	{
+		if (ctx->rxbuf[pre_offset] == HOMECTRL_PREAMBLE)
+		{
+			pre_found = 1;
+			break;
+		}
+	}
+
+	if (pre_found)
+	{
+		ctx->rxbuf_len -= pre_offset;
+
+		for (i=0; i<ctx->rxbuf_len; i++)
+		{
+			ctx->rxbuf[i] = ctx->rxbuf[i+pre_offset];
+		}
+		
+		if (ctx->rxbuf_len < sizeof(homectrl_hdr_t))
+			return; /* not there yet... */
+
+	} else /* no luck. clear buffer, start from beginning */
+	{
+		_homectrl_reset_rxbuf (ctx);
+	}
+}
+
+
+uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 {
 	static uint8_t init_done = 0;
-	static uint8_t expect_len = 0;
 	uint8_t rv;
-	homectrl_hdr_t *hdr = (homectrl_hdr_t *) rxbuf;
+	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
 	
 	if (!init_done)
 	{
@@ -21,9 +77,9 @@ uint8_t homectrl_rx_handler ()
 		init_done = 1;
 	}
 
-	for (; rxbuf_len<HOMECTRL_RX_BUF_SIZE;)
+	for (; ctx->rxbuf_len<HOMECTRL_RX_BUF_SIZE;)
 	{
-		rv = uart0_LoadData(&rxbuf[rxbuf_len]);
+		rv = uart0_LoadData(&ctx->rxbuf[ctx->rxbuf_len]);
 		
 		if (rv == 0)
 			break; /* done or empty */
@@ -32,24 +88,24 @@ uint8_t homectrl_rx_handler ()
 			return HCTRL_RX_DATA_NONE; /* unknown value, wtf? */
 		
 
-		if (rxbuf_len == 0)
+		if (ctx->rxbuf_len == 0)
 		{
 			if (hdr->pre != HOMECTRL_PREAMBLE)
 				continue; /* don't increment, wait until preamble is received */
 		}
-		rxbuf_len++;
+		ctx->rxbuf_len++;
 	}
 
-	if (rxbuf_len < sizeof(homectrl_hdr_t))
+	if (ctx->rxbuf_len < sizeof(homectrl_hdr_t))
 		return HCTRL_RX_DATA_NONE; /* not there yet... */
 	
-	if (expect_len > 0 && rxbuf_len < expect_len)
+	if (ctx->expect_len > 0 && ctx->rxbuf_len < ctx->expect_len)
 		return HCTRL_RX_DATA_NONE; /* expecting something, but not there yet */
 		
 	/* if we came here, we have a somewhat valid header, or something that looks like it
 	 *  ...but may not have a full packet yet */
 	
-	if (expect_len == 0)
+	if (ctx->expect_len == 0)
 	{
 		if (hdr->id != my_addr)
 		{
@@ -57,13 +113,21 @@ uint8_t homectrl_rx_handler ()
 			return HCTRL_RX_DATA_NONE;
 		}
 
+		ctx->expect_len = homectrl_pktlen (hdr->type, ctx->rxbuf);
+
+		if (ctx->expect_len == 0)
+		{
+			_homectrl_align_rxbuf();
+			return HCTRL_RX_DATA_NONE; /* try again next call */
+		}
+
 		switch (hdr->type)
 		{
 			case ha_type_dbg_echo_rq:
-				expect_len = sizeof(ha_type_dbg_echo_rq);
+				ctx->expect_len = sizeof(ha_type_dbg_echo_rq);
 			break;
 			case ha_type_ctrl_rst:
-				expect_len = sizeof(ha_type_ctrl_rst);
+				ctx->expect_len = sizeof(ha_type_ctrl_rst);
 			break;
 			default:
 				_homectrl_align_rxbuf();
@@ -71,18 +135,18 @@ uint8_t homectrl_rx_handler ()
 		}
 	}
 
-	if (expect_len < rxbuf_len)
+	if (ctx->expect_len < ctx->rxbuf_len)
 		return HCTRL_RX_DATA_NONE;
 	
 	switch (hdr->type)
 	{
 		case ha_type_dbg_echo_rq:
 			hdr->type = ha_type_dbg_echo_reply;
-			homectrl_tx_packet (rxbuf, sizeof(homectrl_pkt_dbg_echo));
+			homectrl_tx_packet (ctx->rxbuf, sizeof(homectrl_pkt_dbg_echo));
 		break;
 		case ha_type_ctrl_rst:
 		{
-			homectrl_pkt_ctrl_rst *pkt = rxbuf;
+			homectrl_pkt_ctrl_rst *pkt = ctx->rxbuf;
 
 			if (pkt->magic[0] != my_addr ^ HOMECTRL_CTRL_RESET_M0) break;
 			if (pkt->magic[1] != my_addr ^ HOMECTRL_CTRL_RESET_M1) break;
@@ -96,12 +160,44 @@ uint8_t homectrl_rx_handler ()
 		break;
 		default:
 			_homectrl_align_rxbuf();
-			return; /* try again next call */
+			return HC; /* try again next call */
 	}
 
-	expect_len = 0;
+	ctx->expect_len = 0;
 	_homectrl_reset_rxbuf();
 }
 
-extern uint8_t rxbuf[];
-extern uint8_t myaddr;
+uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
+{
+	homectrl_hdr_t *hdr;
+	switch (in_type)
+	{
+		case ha_type_dbg:
+		case ha_type_dbg_str:
+		{
+			uint8_t p_len = _HA_HDR_SIZE(homectrl_pkt_dbg_t);
+			p_len += ((homectrl_pkt_dbg_t *) hdr)->len;
+			return p_len;
+		}
+		break;
+		case ha_type_temp:
+			return sizeof(homectrl_pkt_temp_t);
+		break;
+		case ha_type_swstat:
+			return sizeof(homectrl_pkt_swstat_t);
+		break;
+		case ha_type_dbg_echo_reply:
+		case ha_type_dbg_echo_rq:
+			return sizeof(homectrl_pkt_dbg_echo_t);
+		break;
+		case ha_type_ctrl_rst:
+			return sizeof(homectrl_pkt_ctrl_rst);
+		break;
+		default:
+			/* do nothing, return 0 at the end */
+		break;
+	}
+
+	return 0;
+}
+

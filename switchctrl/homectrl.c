@@ -193,8 +193,6 @@ void _homectrl_align_rxbuf()
 	}
 }
 
-void homectrl_rx_handler ()
-
 void homectrl_tick()
 {
 	/* last switchstate tx */
