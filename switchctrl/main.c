@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <homectrl_common.h>
+#include "../common/homectrl_common.h"
 
 #include "common.h"
 #include "usart.h"

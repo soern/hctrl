@@ -10,8 +10,10 @@ SRC += homectrl.c
 
 # MODULES := extlib/light_ws2812/light_ws2812_AVR/Light_WS2812
 
-# $LIBS defined through module makefiles
-MODULES += ../common 
+# $LIBS defined through module makefiles, but must be declared here
+LIBS :=
+
+MODULES := ../common 
 MODULES += lib/1wire
 #MODULES += lib/uart
 MODULES += lib/AVR-UART-lib
@@ -35,7 +37,7 @@ MCU_CC        ?= avr-gcc
 MCU_AS	      ?= avr-as
 OPTIMIZE      ?= -Os
 WARNINGS      ?= -Wall -Winline
-DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV) -DRX_BUFFER_SIZE=8 -DTX_BUFFER_SIZE=8
+DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV)
 LIBPARAMS     :=  $(addprefix -I,$(LIBS))
 CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS)
 ASFLAGS	      += -mmcu=avr5
