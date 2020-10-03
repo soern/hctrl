@@ -1,169 +1,113 @@
-# Makefile for foodloader
+PROJECTNAME = nakkaloader485
 
-TARGET = nakkaloader485
-OBJECTS = nl485_main.o
+SRC := nl485_main.c 
+SRC += time.c
 
-# microcontroller and project specific settings (everything can be overridden using config.mk)
-F_CPU = 16000000UL
-MCU = atmega328p
-#CFLAGS += -DBOOTLOADER_DDR=DDRC
-#CFLAGS += -DBOOTLOADER_PORT=PORTC
-#CFLAGS += -DBOOTLOADER_PIN=PINC
-#CFLAGS += -DBOOTLOADER_PINNUM=PINC0
 
+# MODULES := extlib/light_ws2812/light_ws2812_AVR/Light_WS2812
+
+# $LIBS defined through module makefiles, but must be declared here
+LIBS :=
 
 MODULES := ../../common 
+MODULES += ../lib/AVR-UART-lib
 -include $(patsubst %, %/module.mk, $(MODULES))
 
 
+OBJ := $(patsubst %.c, %.o, $(filter %.c,$(SRC)))
+#OBJ = main.o # $(PROJECTNAME).o
+
+# hardware revision 
+HWREV         := 0
 
 
-# include avr-generic makefile configuration
-include avr.mk
-ADUDEMCU = $(MCU)
+# HFUSE=0xd9
+# LFUSE=0x77
 
-# bootloader section start
-# (see datasheet)
-ifeq ($(MCU),atmega8)
-	# atmega8 with 1024 words bootloader:
-	# bootloader section starts at 0xc00 (word-address) == 0x1800 (byte-address)
-#	BOOT_SECTION_START = 0x00
-	BOOT_SECTION_START = 0x1800
-#	BOOT_SECTION_START = 0x0800
-	#BOOT_SECTION_START = 0xc00
-	#
-	# atmega8 with 512 words bootloader:
-	# bootloader section starts at 0xe00 (word-address) == 0x1c00 (byte-address)
-	# BOOT_SECTION_START = 0x1c00
-	#Fuses for Xtal/16MHz, bootloader at 0x1c00
-	HFUSE = 0xc8
-	LFUSE = 0x9f
-else ifeq ($(MCU),atmega88)
-	# atmega88 with 1024 words bootloader:
-	# bootloader section starts at 0xc00 (word-address) == 0x1800 (byte-address)
-	#BOOT_SECTION_START = 0x1800
-	#
-	# atmega88 with 512 words bootloader:
-	# bootloader section starts at 0xe00 (word-address) == 0x1c00 (byte-address)
-	BOOT_SECTION_START = 0x1c00
-else ifeq ($(MCU),atmega168)
-	# atmega168 with 1024 words bootloader:
-	# bootloader section starts at 0x1c00 (word-address) == 0x3800 (byte-address)
-	BOOT_SECTION_START = 0x3800
-	HFUSE = 0xd5
-	LFUSE = 0xe6
-	EFUSE = 0xf8
-	#
-	# atmega168 with 512 words bootloader:
-	# bootloader section starts at 0x1e00 (word-address) == 0x3c00 (byte-address)
-	#BOOT_SECTION_START = 0x3c00
-else ifeq ($(MCU),atmega32)
-	# atmega32 with 2048 words bootloader:
-	# bootloader section starts at 0x3800 (word-address) == 0x7000 (byte-address)
-	BOOT_SECTION_START = 0x7000
-	#BOOTSZ1, BOOTSZ0 -> 0 -> SET, BOOTRST -> 0 -> SET
-	HFUSE = 0xc8
-	LFUSE = 0x9f
-	#
-	# atmega32 with 1024 words bootloader:
-	# bootloader section starts at 0x3c00 (word-address) == 0x7800 (byte-address)
-	#BOOT_SECTION_START = 0x7800
-	#
-	# atmega32 with 512 words bootloader:
-	# bootloader section starts at 0x3e00 (word-address) == 0x7c00 (byte-address)
-	#BOOT_SECTION_START = 0x7c00	
-	#
-	#Fuses for Xtal/16MHz, bootloader at 0x1c00
-else ifeq ($(MCU),atmega644)
-	# atmega644 with 1024 words bootloader:
-	# bootloader section starts at 0x7c00 (word-address) == 0xf800 (byte-address)
-	BOOT_SECTION_START = 0xf800
-	#
-	# atmega644 with 512 words bootloader:
-	# bootloader section starts at 0x7e00 (word-address) == 0xfc00 (byte-address)
-	#BOOT_SECTION_START = 0xfc00
-else ifeq ($(MCU),atmega162)
-	# atmega162 with 1024 words bootloader:
-	# bootloader section starts at 0x1c00 (word-address) == 0x3800 (byte-address)
-	#BOOT_SECTION_START = 0x3800
-	#
-	# atmega168 with 512 words bootloader:
-	# bootloader section starts at 0x1e00 (word-address) == 0x3c00 (byte-address)
-	BOOT_SECTION_START = 0x3c00
-	#Fuses for Xtal/16MHz, bootloader at 0x3c00
-	HFUSE = 0xd2
-	LFUSE = 0xef
-else ifeq ($(MCU),atmega128)
-	# atmega128 with 1024 words bootloader:
-	# bootloader section starts at 0xfc00 (word-address) == 0x1f800 (byte-address)
-	BOOT_SECTION_START = 0x1f800
-	#
-	# atmega168 with 512 words bootloader:
-	# bootloader section starts at 0xfe00 (word-address) == 0x1fC00 (byte-address)
-	#BOOT_SECTION_START = 0x1fc00
-	#Fuses for Xtal/16MHz, bootloader at 0x1f800
-	HFUSE = 0xc4
-	LFUSE = 0xef
-else ifeq ($(MCU),atmega328p)
-	# EEPROM save, boot size = 1024Words, reset to bootloader
-	HFUSE = 0xd2
-	# external crystal, slow rising power, divider off
-	LFUSE = 0xF7
-	BOOT_SECTION_START = 0x7800
-	ADUDEMCU = m328p
-endif
+# Default values
+OUT           = $(PROJECTNAME)
+$(info OUT is $(OUT))
+MCU_TARGET    ?= atmega328p
+MCU_CC        ?= avr-gcc
+MCU_AS	      ?= avr-as
+OPTIMIZE      ?= -Os
+WARNINGS      ?= -Wall -Winline
+DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV)
+LIBPARAMS     :=  $(addprefix -I,$(LIBS))
+CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS)
+ASFLAGS	      += -mmcu=avr5
+LDFLAGS       = -Wl,-Map,$(OUT).map
 
-LDFLAGS += -Wl,-Map=nakkaflash.map,--section-start=.text=$(BOOT_SECTION_START)
-CFLAGS += -DBOOT_SECTION_START=$(BOOT_SECTION_START)
+# External Tools
+OBJCOPY       ?= avr-objcopy
+OBJDUMP       ?= avr-objdump
+# 
 
-# won't do on win32
-# OBJECTS += $(patsubst %.c,%.o,$(shell echo *.c))
-HEADERS += $(shell echo *.h)
-CFLAGS += -Werror -g -Os
-LDFLAGS += -L/usr/local/avr/avr/lib
+#FLASHCMD      ?= avrdude -c arduino -b 115200 -p $(MCU_TARGET) -P /dev/ttyUSB1 -U flash:w:$(OUT).hex
+FLASHCMD      ?= avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB1 -U flash:w:$(OUT).hex
+ERASECMD      ?= # avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB0 -e
 
-AVRDUDE_FLAGS = -p $(ADUDEMCU)
-ISP_PROG = usbasp
+#############################################################################
+# Rules
+all: $(OUT).elf lst text eeprom
 
-.PHONY: all 
+clean:
+	rm -rf $(OUT) *.o *.lst *.map *.hex *.bin *.srec
+	rm -rf *.srec $(OUT).elf
 
-all: $(TARGET).hex $(TARGET).lss
-	@echo "==============================="
-	@echo "compiled for: $(MCU)"
-	@echo -n "bootloader size is: "
-	@$(SIZE) -A $< | grep "\.sec1" | tr -s " " | cut -d" " -f2
-	@echo "==============================="
+flash: $(OUT).hex
+	$(ERASECMD)
+	$(FLASHCMD)
 
-$(TARGET): $(OBJECTS) # $(TARGET).o
+		
 
-%.o: $(HEADERS)
+#############################################################################
+# Building Rules 
+$(OUT).elf: $(OBJ)
+	$(MCU_CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ 
 
-.PHONY: install
+%.o: %.c
+	$(MCU_CC) $(CFLAGS) -c $< -o $@ 
 
-install: program-isp-$(TARGET)
-	@echo "don't forget: the lock-bits have been cleaned by the chip-erase!"
+%.o: %.S
+	$(MCU_AS) $(ASFLAGS) -o $@ $<
 
-.PHONY: clean clean-$(TARGET)
+lst: $(OUT).lst
 
-clean: clean-$(TARGET) clean-uploadtest
+%.lst: %.elf
+	$(OBJDUMP) -h -S $< > $@
 
-clean-$(TARGET):
-	rm -f *.o *.map $(TARGET)
+# Rules for building the .text rom images
+text: hex bin srec
 
-clean-uploadtest:
-	rm -f datatestfile.raw
+hex:  $(OUT).hex
+#map:  $(OUT).map
+bin:  $(OUT).bin
+srec: $(OUT).srec
 
-datatestfile.raw:
-	dd if=/dev/urandom of=datatestfile.raw bs=1 count=$$((1024*14))
+%.hex: %.elf
+	$(OBJCOPY) -j .text -j .data -O ihex $< $@
 
-uploadtest: datatestfile.raw
-	@echo "uploading datatestfile"
-	$(AVRDUDE) $(AVRDUDE_FLAGS) -c $(SERIAL_PROG) -s -u -P $(SERIAL_DEV) -U f:w:$<:r
+%.srec: %.elf
+	$(OBJCOPY) -j .text -j .data -O srec $< $@
 
-#lock:
-#	$(AVRDUDE) $(AVRDUDE_FLAGS) -c $(ISP_PROG) -P $(ISP_DEV) -U lock:w:0x2f:m
-	
-fuse:
-	$(AVRDUDE) $(AVRDUDE_FLAGS) -c $(ISP_PROG) -U hfuse:w:$(HFUSE):m
-	$(AVRDUDE) $(AVRDUDE_FLAGS) -c $(ISP_PROG) -U lfuse:w:$(LFUSE):m
+%.bin: %.elf
+	$(OBJCOPY) -j .text -j .data -O binary $< $@
+
+# Rules for building the .eeprom rom images
+
+eeprom: ehex ebin esrec
+
+ehex:  $(OUT)_eeprom.hex
+ebin:  $(OUT)_eeprom.bin
+esrec: $(OUT)_eeprom.srec
+
+%_eeprom.hex: %.elf
+	$(OBJCOPY) -j .eeprom --change-section-lma .eeprom=0 -O ihex $< $@
+
+%_eeprom.srec: %.elf
+	$(OBJCOPY) -j .eeprom --change-section-lma .eeprom=0 -O srec $< $@
+
+%_eeprom.bin: %.elf
+	$(OBJCOPY) -j .eeprom --change-section-lma .eeprom=0 -O binary $< $@
 

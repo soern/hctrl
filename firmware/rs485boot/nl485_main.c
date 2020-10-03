@@ -28,13 +28,12 @@
 #include <util/delay.h>
 
 #include "nl485_config.h"
-#include "../common/protocol.h"
+#include "../../common/protocol.h"
+#include <homectrl_common.h>
 #include "time.h"
 
 
 static void (*app_ptr)(void) = (void *)0x0000;
-static uint8_t myaddress;
-volatile static uint8_t rxbuf[HOMECTRL_RX_BUF_SIZE];
 
 void boot_program_page (uint32_t page, uint8_t *buf)
 {
@@ -96,21 +95,9 @@ void bl485_tick()
 int main (void)
 //int __attribute__ ((naked)) main (void)
 {
-	uint32_t i = 1;
-	uint8_t k, mystate = NLPROTO_SLAVE_CONFIG;
-	uint8_t *rxbuf;
-	uint8_t mypage[SPM_PAGESIZE];
-	uint32_t pagenum = 0;
-	uint16_t crcsum = 0;
-	nl_flashcmd *mycmd;
-	
-	/* pollin board */
-	DDRD |= _BV(PD7) | _BV(PD5) | _BV(PD6);
-	PORTD |= _BV(PD7); // FSK
+	homectrl_ctx_t ctx;
 
-	/* read address */
-	myaddress =
-		eeprom_read_byte ((uint8_t *) (((uint8_t) i) + ((uint8_t) NL_ADDRESSPOS)));
+	
 
 	/* move interrupt vector table to bootloader section */
 	cli();
@@ -123,6 +110,8 @@ int main (void)
 	GICR = (1<<IVSEL);
 	#endif
 	sei();
+	
+	homectrl_init (&ctx);
 	
 	time_init();
 	
