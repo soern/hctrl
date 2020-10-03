@@ -8,6 +8,5 @@
 
 
 uint8_t _crc8_ccitt_update (uint8_t inCrc, uint8_t inData);
-uint8_t homectrl_crc_packet (uint8_t *packet_data, uint8_t packet_len);
 
 #endif

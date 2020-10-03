@@ -17,8 +17,10 @@
 #include <stdint.h>
 
 #ifdef HOMECTRL_ON_MCU
-#include <usart.h>
-#include <util/crc16.h>
+	#include <usart.h>
+	#include <util/crc16.h>
+#else
+	#include <host_crc8.h>
 #endif
 
 #pragma once

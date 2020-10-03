@@ -21,22 +21,3 @@ uint8_t _crc8_ccitt_update (uint8_t inCrc, uint8_t inData)
 	return data;
 }
 
-uint8_t homectrl_crc_packet (uint8_t *packet_data, uint8_t packet_len)
-{
-	const uint8_t crc_pos = offsetof(homectrl_hdr_t, crc);
-	uint8_t c = HOMECTRL_CRC8_IV;
-	uint8_t i;
-
-	for (i=0; i<packet_len; i++)
-	{
-		if (i == crc_pos)
-		{
-			c = _crc8_ccitt_update (c, 0x00);
-		} else
-		{
-			c = _crc8_ccitt_update (c, packet_data[i]);
-		}
-	}
-
-	return c;
-}
