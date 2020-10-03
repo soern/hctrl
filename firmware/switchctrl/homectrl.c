@@ -64,8 +64,6 @@ void swctrl_swstat_tx (homectrl_ctx_t *ctx)
 	const uint8_t i_max = sizeof(sw_stat_t); 
 	uint8_t i;
 	homectrl_pkt_swstat_t pkt;
-	pkt.sw_stat[0] = 0xaa;
-	pkt.sw_stat[3] = 0xaa;
 
 	pkt.ser = sw_tx_serial;
 
@@ -102,7 +100,6 @@ void swctrl_tick(homectrl_ctx_t *ctx)
 
 	if (time_delta > 1000)
 	{
-		dbg_print_P (ctx, "/me slept 2long");
 		time_delta = 1000;
 	}
 

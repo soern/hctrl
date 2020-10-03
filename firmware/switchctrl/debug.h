@@ -1,6 +1,6 @@
 #include <stdint.h>
 #include <stdlib.h>
-#include "usart.h"
+#include "uart.h"
 
 #include "../common/protocol.h"
 #include "../common/homectrl_common.h"

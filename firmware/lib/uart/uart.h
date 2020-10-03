@@ -117,8 +117,10 @@ Date        Description
 #endif
 
 /* test if the size of the circular buffers fits into SRAM */
+#ifdef RAMEND
 #if ( (UART_RX_BUFFER_SIZE+UART_TX_BUFFER_SIZE) >= (RAMEND-0x60 ) )
 #error "size of UART_RX_BUFFER_SIZE + UART_TX_BUFFER_SIZE larger than size of SRAM"
+#endif
 #endif
 
 /* 

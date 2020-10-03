@@ -52,8 +52,9 @@ ERASECMD      ?= # avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB0 
 all: $(OUT).elf lst text eeprom
 
 clean:
-	rm -rf $(OUT) *.o *.lst *.map *.hex *.bin *.srec
-	rm -rf *.srec $(OUT).elf
+	rm -f $(OUT) *.o *.lst *.map *.hex *.bin *.srec
+	rm -f $(OBJ)
+	rm -f *.srec $(OUT).elf
 
 flash: $(OUT).hex
 	$(ERASECMD)

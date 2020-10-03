@@ -248,9 +248,8 @@ int main(void)
 
 	time_init();
 	adc_init();
-	uart_init(BAUD_CALC(57600));
-	//uart_init(BAUD_CALC(19200));
-	//uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
+	//uart_init(BAUD_CALC(57600));
+	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
 
 	wdt_enable (WDTO_2S);
 	
@@ -260,8 +259,7 @@ int main(void)
 
 	ow_temp_init();
 
-	dbg_print_P (&ctx, "hi there!");
-
+	uart_puts("\r\nhello there. this is a test.\r\n");
 
 
 	/*

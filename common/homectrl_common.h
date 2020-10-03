@@ -14,7 +14,7 @@
 
 
 #ifdef HOMECTRL_ON_MCU
-	#include <usart.h>
+	#include <uart.h>
 	#include <util/crc16.h>
 	#include <util/delay.h>
 	#include <avr/interrupt.h>

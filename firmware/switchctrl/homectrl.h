@@ -2,7 +2,6 @@
 #include <string.h>
 #include "../common/protocol.h"
 #include "../common/homectrl_common.h"
-#include "debug.h"
 #include "time.h"
 
 #ifndef HOMECTRL_H

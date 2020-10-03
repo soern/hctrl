@@ -375,8 +375,6 @@ Purpose:  called when the UART is ready to transmit the next byte
     }else{
         /* tx buffer empty, disable UDRE interrupt */
         UART0_CONTROL &= ~_BV(UART0_UDRIE);
-	/* RS485 TX off */
-	PORTC &= ~(_BV(PC3));
     }
 }
 
@@ -497,8 +495,6 @@ void uart_putc(unsigned char data)
 {
     unsigned char tmphead;
 
-	/* RS485 TX on */
-	PORTC |= (_BV(PC3));
     
     tmphead  = (UART_TxHead + 1) & UART_TX_BUFFER_MASK;
     

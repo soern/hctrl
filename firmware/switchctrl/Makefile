@@ -3,7 +3,7 @@ PROJECTNAME = switchctrl
 SRC := main.c 
 SRC += adc.c
 SRC += time.c
-SRC += debug.c
+#SRC += debug.c
 SRC += ow_temp.c
 SRC += homectrl.c
 
@@ -38,7 +38,7 @@ MCU_CC        ?= avr-gcc
 MCU_AS	      ?= avr-as
 OPTIMIZE      ?= -Os
 WARNINGS      ?= -Wall -Winline
-DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV)
+DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV) -DUART_RX_BUFFER_SIZE=16 -DUART_TX_BUFFER_SIZE=32
 LIBPARAMS     :=  $(addprefix -I,$(LIBS))
 CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS)
 ASFLAGS	      += -mmcu=avr5
@@ -58,9 +58,9 @@ ERASECMD      ?= # avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB0 
 all: $(OUT).elf lst text eeprom
 
 clean:
-	rm -rf $(OUT) *.o *.lst *.map *.hex *.bin *.srec
-	rm -rf $(OBJ)
-	rm -rf *.srec $(OUT).elf
+	rm -f $(OUT) *.o *.lst *.map *.hex *.bin *.srec
+	rm -f $(OBJ)
+	rm -f *.srec $(OUT).elf
 
 flash: $(OUT).hex
 	$(ERASECMD)

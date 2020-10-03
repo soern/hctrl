@@ -66,7 +66,6 @@ void _homectrl_align_rxbuf (homectrl_ctx_t *ctx)
 uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 {
 	static uint8_t init_done = 0;
-	uint8_t rv;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
 	
 	if (!init_done)
@@ -77,20 +76,23 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 
 	for (; ctx->rxbuf_len<HOMECTRL_RX_BUF_SIZE;)
 	{
-		rv = uart0_LoadData(&ctx->rxbuf[ctx->rxbuf_len]);
-		
-		if (rv == 0)
+		unsigned int rv;
+	#if HOMECTRL_ON_MCU	
+		rv = uart_getc();
+
+
+		if (rv & UART_NO_DATA)
 			break; /* done or empty */
 
-		if (rv != 1)
-			return HCTRL_RX_DATA_NONE; /* unknown value, wtf? */
-		
-
+		ctx->rxbuf[ctx->rxbuf_len] = (uint8_t) rv;
 		if (ctx->rxbuf_len == 0)
 		{
 			if (hdr->pre != HOMECTRL_PREAMBLE)
 				continue; /* don't increment, wait until preamble is received */
 		}
+	#else
+		#error HOST CODE IS MISSING HERE.
+	#endif
 		ctx->rxbuf_len++;
 	}
 
@@ -265,10 +267,9 @@ void homectrl_tx_packet (uint8_t *data, uint8_t len)
 	//_delay_us(500);
 	_delay_ms(2);
 	for (i=0; i<len; i++)
-		uart0_putc (data[i]);
+		uart_putc (data[i]);
 	
-	uart0_flush();
-	_delay_us(500);
+	_delay_ms(4); /* XXX this is crude. it should be disabled after the transmission actually ends */
 	PORTC &= ~(_BV(PC3));
 }
 #endif
