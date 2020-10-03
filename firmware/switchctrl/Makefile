@@ -16,7 +16,8 @@ LIBS :=
 MODULES := ../../common 
 MODULES += ../lib/1wire
 #MODULES += lib/uart
-MODULES += ../lib/AVR-UART-lib
+#MODULES += ../lib/AVR-UART-lib # FSCK that lib
+MODULES += ../lib/uart
 -include $(patsubst %, %/module.mk, $(MODULES))
 
 
@@ -58,6 +59,7 @@ all: $(OUT).elf lst text eeprom
 
 clean:
 	rm -rf $(OUT) *.o *.lst *.map *.hex *.bin *.srec
+	rm -rf $(OBJ)
 	rm -rf *.srec $(OUT).elf
 
 flash: $(OUT).hex

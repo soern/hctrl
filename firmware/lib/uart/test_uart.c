@@ -35,7 +35,7 @@ int main(void)
     
     /*
      *  Initialize UART library, pass baudrate and AVR cpu clock
-     *  with the macro 
+     *  wthe macro 
      *  UART_BAUD_SELECT() (normal speed mode )
      *  or 
      *  UART_BAUD_SELECT_DOUBLE_SPEED() ( double speed mode)
@@ -54,12 +54,12 @@ int main(void)
      *  uart_puts() blocks if it can not write the whole string to the circular 
      *  buffer
      */
-    uart_puts("String stored in SRAM\n");
+    uart_puts("String stored in SRAM\r\n");
     
     /*
      * Transmit string from program memory to UART
      */
-    uart_puts_P("String stored in FLASH\n");
+    uart_puts_P("String stored in FLASH\r\n");
     
         
     /* 

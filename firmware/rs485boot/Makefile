@@ -30,13 +30,13 @@ $(info OUT is $(OUT))
 MCU_TARGET    ?= atmega328p
 MCU_CC        ?= avr-gcc
 MCU_AS	      ?= avr-as
-OPTIMIZE      ?= -Os
+OPTIMIZE      ?= -Os -O3
 WARNINGS      ?= -Wall -Winline
 DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV)
 LIBPARAMS     :=  $(addprefix -I,$(LIBS))
-CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS)
+CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS) -g
 ASFLAGS	      += -mmcu=avr5
-LDFLAGS       = -Wl,-Map,$(OUT).map
+LDFLAGS       = -Wl,-Map,$(OUT).map 
 
 # External Tools
 OBJCOPY       ?= avr-objcopy
@@ -87,6 +87,7 @@ srec: $(OUT).srec
 
 %.hex: %.elf
 	$(OBJCOPY) -j .text -j .data -O ihex $< $@
+	avr-size -C --mcu=$(MCU_TARGET) $(OUT).elf
 
 %.srec: %.elf
 	$(OBJCOPY) -j .text -j .data -O srec $< $@

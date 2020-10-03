@@ -1,5 +1,7 @@
+current_dir := $(dir $(lastword $(MAKEFILE_LIST)))
+$(info adding module $(current_dir))
 
-LIBS += lib/uart
-SRC += lib/uart/uart.c
+LIBS += $(dir $(lastword $(MAKEFILE_LIST)))
+SRC += $(current_dir)/uart.c
 
 

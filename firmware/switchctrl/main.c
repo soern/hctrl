@@ -11,7 +11,7 @@
 #include "../common/homectrl_common.h"
 
 #include "common.h"
-#include "usart.h"
+#include "uart.h"
 #include "adc.h"
 #include "time.h"
 #include "homectrl.h"
