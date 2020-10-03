@@ -1,0 +1,3 @@
+[submodule "AVR-UART-lib"]
+	path = AVR-UART-lib
+	url = ./switchctrl/lib/AVR-UART-lib/

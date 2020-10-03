@@ -1,0 +1,17 @@
+EVENTS EMITTED:
+
+
+* Press: on button down
+	Event fired immediately
+
+* shortpress: button down -> release time < 1 s
+	Event fired after release
+
+* longpress: button down -> release time > 1 && < 5s
+	Event fired after release
+
+* superlongpress: button down > 5s
+	Event fired after 5s
+
+* Doublepress: 2x shortpress
+	Event fired after release
