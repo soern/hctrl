@@ -8,6 +8,9 @@ void homectrl_init (homectrl_ctx_t *ctx)
 {
 	_homectrl_reset_rxbuf (ctx);
 	ctx->expect_len = 0;
+#if HOMECTRL_ON_MCU
+	ctx->my_addr = eeprom_read_byte (HOMECTRL_EEP_ADDR);
+#endif
 }
 
 void _homectrl_reset_rxbuf (homectrl_ctx_t *ctx)
@@ -162,11 +165,12 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 
 	ctx->expect_len = 0;
 	_homectrl_reset_rxbuf(ctx);
+	return HCTRL_RX_DATA_NONE;
 }
 
 uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 {
-	homectrl_hdr_t *hdr;
+	homectrl_hdr_t *hdr = (homectrl_hdr_t *) pkt;
 	switch (in_type)
 	{
 		case ha_type_dbg:

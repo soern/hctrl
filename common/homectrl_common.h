@@ -18,6 +18,7 @@
 	#include <util/crc16.h>
 	#include <util/delay.h>
 	#include <avr/interrupt.h>
+	#include <avr/eeprom.h>
 	#include <avr/wdt.h>
 #else
 	#include <host_crc8.h>
@@ -26,6 +27,7 @@
 #pragma once
 
 #define HOMECTRL_RXBUF_LEN 140
+#define HOMECTRL_EEP_ADDR 0x00
 
 typedef struct
 {

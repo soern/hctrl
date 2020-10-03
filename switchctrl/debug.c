@@ -1,6 +1,6 @@
 #include "debug.h"
 
-void dbg_print_P (const char *str)
+void dbg_print_P (homectrl_ctx_t *ctx, const char *str)
 {
 	uint8_t i;
 	uint8_t tx_len = _HA_HDR_SIZE(homectrl_pkt_dbg_str_t);
@@ -19,7 +19,7 @@ void dbg_print_P (const char *str)
 
 	pkt.len = i;
 	tx_len += i;
-	homectrl_finalize_packet ((homectrl_hdr_t *) &pkt, ha_type_dbg_str);
+	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_type_dbg_str);
 	
 	PORTC &= ~(_BV(PC3));
 	for (i=0; i<tx_len; i++)

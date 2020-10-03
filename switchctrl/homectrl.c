@@ -10,9 +10,6 @@
 sw_stat_t sw_stat;
 uint8_t sw_prio_state = 0;
 uint8_t sw_tx_serial = 0;
-volatile static uint8_t rxbuf[HOMECTRL_RX_BUF_SIZE];
-static uint8_t rxbuf_len = 0;
-static uint8_t my_addr;
 
 void swctrl_swstat_tx ();
 
@@ -21,7 +18,6 @@ void swctrl_init()
 	uint8_t i;
 
 	sw_prio_state = 0;
-	my_addr = eeprom_read_byte (HOMECTRL_EEP_ADDR);
 
 	for (i=0; i<sizeof(sw_stat); i++)
 		sw_stat[i] = 0x00;
@@ -79,7 +75,7 @@ void swctrl_swstat_tx (homectrl_ctx_t *ctx)
 	}
 
 	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_type_swstat);
-	homectrl_tx_packet (ctx, (uint8_t *) &pkt, sizeof(homectrl_pkt_swstat_t));
+	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(homectrl_pkt_swstat_t));
 }
 
 
@@ -106,7 +102,7 @@ void swctrl_tick(homectrl_ctx_t *ctx)
 
 	if (time_delta > 1000)
 	{
-		dbg_print_P ("/me slept 2long");
+		dbg_print_P (ctx, "/me slept 2long");
 		time_delta = 1000;
 	}
 

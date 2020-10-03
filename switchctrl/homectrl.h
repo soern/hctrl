@@ -1,18 +1,13 @@
 #include <stdint.h>
-#include <util/crc16.h>
-#include <stddef.h>
-#include <avr/eeprom.h>
-#include <avr/wdt.h>
 #include <string.h>
-#include <util/delay.h>
 #include "../common/protocol.h"
+#include "../common/homectrl_common.h"
 #include "debug.h"
 #include "time.h"
 
 #ifndef HOMECTRL_H
 #define HOMECTRL_H
 
-#define HOMECTRL_EEP_ADDR 0x00
 
 /* interval in ms for prio X messages */
 #define HOMECTRL_TX_INTERVAL_P0 41

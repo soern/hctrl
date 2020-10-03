@@ -11,6 +11,13 @@ MCU = atmega328p
 #CFLAGS += -DBOOTLOADER_PIN=PINC
 #CFLAGS += -DBOOTLOADER_PINNUM=PINC0
 
+
+MODULES := ../common 
+-include $(patsubst %, %/module.mk, $(MODULES))
+
+
+
+
 # include avr-generic makefile configuration
 include avr.mk
 ADUDEMCU = $(MCU)

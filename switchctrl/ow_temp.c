@@ -70,7 +70,7 @@ void ow_start_measurement (uint8_t dev_buf[8])
 	}
 }
 
-void ow_temp_tick()
+void ow_temp_tick(homectrl_ctx_t *ctx)
 {
 	/* next transmission counter. iterated every 750ms */
 	static uint8_t next_tx_cnt = 5; /* 5s after boot */
@@ -126,11 +126,10 @@ void ow_temp_tick()
 
 			if (rv != ONEWIRE_OK)
 			{
-				dbg_print_P("OW: E_READ");
 				pkt.data[i] = 0xFFFF;
 			}
 		}
-		homectrl_finalize_packet ((homectrl_hdr_t *) &pkt, ha_type_temp);
+		homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_type_temp);
 		homectrl_tx_packet ((uint8_t *) &pkt, sizeof(pkt));
 		
 		next_tx_cnt = HOMECTRL_TEMP_MEAS_INTERVAL; 
@@ -164,7 +163,6 @@ uint8_t ow_temp_init()
 		} else
 		{
 			/* if we fell down here, it means some error occured. */
-			dbg_print_P ("owtempinit FAIL");
 			return 0;
 		}
 

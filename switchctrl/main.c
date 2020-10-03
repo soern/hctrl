@@ -6,6 +6,7 @@
 #include <util/delay.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
 
 #include "../common/homectrl_common.h"
 
@@ -259,7 +260,7 @@ int main(void)
 
 	ow_temp_init();
 
-	dbg_print_P ("hi there!");
+	dbg_print_P (&ctx, "hi there!");
 
 
 
@@ -273,8 +274,8 @@ int main(void)
 	{
 		adc_tick();
 		switch_task();
-		swctrl_tick();
-		ow_temp_tick();
+		swctrl_tick(&ctx);
+		ow_temp_tick(&ctx);
 		homectrl_rx_handler(&ctx);
 
 		wdt_reset();

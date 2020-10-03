@@ -1,5 +1,4 @@
-/*   NAKKALOADER - a bootloader for AVR microcontrollers & RFM12
- *   transceivers. (firmware)
+/*   NAKKALOADER485 - a half duplex RS485 bootloader with too many dependencies. 
  *
  *   This program is free software; you can redistribute it and/or modify
  *   it under the terms of the GNU General Public License as published by
@@ -15,9 +14,8 @@
  *   along with this program; if not, write to the Free Software
  *   Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  *
- *   Copyright (C) 2012
- *       Soeren Heisrath (forename at surename dot org)
- *       Hans-Gert Dahmen (hansinator at das-labor dot org)
+ *   Copyright (C) 2020
+ *       Soeren Heisrath (forename at surname dot org)
  */
 #include <inttypes.h>
 #include <avr/io.h>
@@ -86,80 +84,7 @@ static void bl485_boot_app ( void )
 	app_ptr();
 }
 
-void bl485_rx_handler ()
-{
-	static uint8_t init_done = 0;
-	static uint8_t expect_len = 0;
-	uint8_t rv;
-	homectrl_hdr_t *hdr = (homectrl_hdr_t *) rxbuf;
-	
-	if (!init_done)
-	{
-		_homectrl_reset_rxbuf();
-		init_done = 1;
-	}
 
-	for (; rxbuf_len<HOMECTRL_RX_BUF_SIZE;)
-	{
-		rv = uart0_LoadData(&rxbuf[rxbuf_len]);
-		
-		if (rv == 0)
-			break; /* done or empty */
-
-		if (rv != 1)
-			return; /* unknown value, wtf? */
-		
-
-		if (rxbuf_len == 0)
-		{
-			if (hdr->pre != HOMECTRL_PREAMBLE)
-				continue; /* don't increment, wait until preamble is received */
-		}
-		rxbuf_len++;
-	}
-
-	if (rxbuf_len < sizeof(homectrl_hdr_t))
-		return; /* not there yet... */
-	
-	if (expect_len > 0 && rxbuf_len < expect_len)
-		return; /* we have identified the type and wait for the buffer to fill */
-		
-	/* if we came here, we have a somewhat valid header, or something that looks like it
-	 *  ...but may not have a full packet yet */
-	
-	if (expect_len == 0)
-	{
-		if (hdr->id != my_addr)
-		{
-			_homectrl_align_rxbuf();
-			return;
-		}
-
-		expect_len = homectrl_pktlen (hdr->type, (uint8_t *) hdr);
-		if (expect_len == 0)
-			return; /* try again next round or invalid packet */
-	}
-
-	if (expect_len > rxbuf_len)
-		return;
-	
-	switch (hdr->type)
-	{
-		case ha_bl485_init:
-		break;
-		case ha_bl485_boot:
-			bl485_boot_app();
-		break;
-		case ha_bl485_fill_page:
-		break;
-		default:
-			_homectrl_align_rxbuf();
-			return; /* try again next call */
-	}
-
-	expect_len = 0;
-	_homectrl_reset_rxbuf();
-}
 
 void bl485_tick()
 {
