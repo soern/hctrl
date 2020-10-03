@@ -1,6 +1,5 @@
+#include "homectrl_common.h"
 
-
-#pragma once
 #define HCTRL_RX_DATA_READY 1
 #define HCTRL_RX_DATA_NONE  0
 
@@ -69,7 +68,7 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	
 	if (!init_done)
 	{
-		_homectrl_reset_rxbuf();
+		_homectrl_reset_rxbuf(ctx);
 		init_done = 1;
 	}
 
@@ -103,9 +102,9 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	
 	if (ctx->expect_len == 0)
 	{
-		if (hdr->id != my_addr)
+		if (hdr->id != ctx->my_addr)
 		{
-			_homectrl_align_rxbuf();
+			_homectrl_align_rxbuf(ctx);
 			return HCTRL_RX_DATA_NONE;
 		}
 
@@ -113,7 +112,7 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 
 		if (ctx->expect_len == 0)
 		{
-			_homectrl_align_rxbuf();
+			_homectrl_align_rxbuf(ctx);
 			return HCTRL_RX_DATA_NONE; /* try again next call */
 		}
 
@@ -126,7 +125,7 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 				ctx->expect_len = sizeof(ha_type_ctrl_rst);
 			break;
 			default:
-				_homectrl_align_rxbuf();
+				_homectrl_align_rxbuf(ctx);
 				return HCTRL_RX_DATA_NONE; /* try again next call */
 		}
 	}
@@ -134,33 +133,35 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	if (ctx->expect_len < ctx->rxbuf_len)
 		return HCTRL_RX_DATA_NONE;
 	
+	/* this is the default handler for common types. all other types need to be handled by the calling func */
 	switch (hdr->type)
 	{
 		case ha_type_dbg_echo_rq:
 			hdr->type = ha_type_dbg_echo_reply;
-			homectrl_tx_packet (ctx->rxbuf, sizeof(homectrl_pkt_dbg_echo));
+			homectrl_tx_packet (ctx->rxbuf, sizeof(homectrl_pkt_dbg_echo_t));
 		break;
+	#if HOMECTRL_ON_MCU
 		case ha_type_ctrl_rst:
 		{
-			homectrl_pkt_ctrl_rst *pkt = ctx->rxbuf;
+			homectrl_pkt_ctrl_rst_t *pkt = (homectrl_pkt_ctrl_rst_t *) ctx->rxbuf;
 
-			if (pkt->magic[0] != my_addr ^ HOMECTRL_CTRL_RESET_M0) break;
-			if (pkt->magic[1] != my_addr ^ HOMECTRL_CTRL_RESET_M1) break;
-			if (pkt->magic[2] != my_addr ^ HOMECTRL_CTRL_RESET_M2) break;
-			if (pkt->magic[3] != my_addr ^ HOMECTRL_CTRL_RESET_M3) break;
+			if (pkt->magic[0] != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M0)) break;
+			if (pkt->magic[1] != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M1)) break;
+			if (pkt->magic[2] != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M2)) break;
+			if (pkt->magic[3] != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M3)) break;
 
 			cli();
 			wdt_enable(WDTO_15MS);
 			while(23);
 		}
 		break;
+	#endif
 		default:
-			_homectrl_align_rxbuf();
-			return HC; /* try again next call */
+			return HCTRL_RX_DATA_READY; /* let it be handled by calling function */ 
 	}
 
 	ctx->expect_len = 0;
-	_homectrl_reset_rxbuf();
+	_homectrl_reset_rxbuf(ctx);
 }
 
 uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
@@ -187,7 +188,7 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 			return sizeof(homectrl_pkt_dbg_echo_t);
 		break;
 		case ha_type_ctrl_rst:
-			return sizeof(homectrl_pkt_ctrl_rst);
+			return sizeof(homectrl_pkt_ctrl_rst_t);
 		break;
 		default:
 			/* do nothing, return 0 at the end */
@@ -218,19 +219,19 @@ uint8_t homectrl_crc_packet (uint8_t *packet_data, uint8_t packet_len)
 	return c;
 }
 
-void homectrl_fill_hdr (homectrl_hdr_t *hdr, homectrl_type_e type)
+void homectrl_fill_hdr (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr, homectrl_type_e type)
 {
 
 	hdr->pre = HOMECTRL_PREAMBLE;
 	hdr->type = type;
-	hdr->id = my_addr;
+	hdr->id = ctx->my_addr;
 }
 
 
-void homectrl_finalize_packet (homectrl_hdr_t *hdr, homectrl_type_e type)
+void homectrl_finalize_packet (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr, homectrl_type_e type)
 {
 	uint8_t p_len = sizeof(homectrl_hdr_t); /* default size */
-	homectrl_fill_hdr (hdr, type);
+	homectrl_fill_hdr (ctx, hdr, type);
 
 	p_len = homectrl_pktlen (type, (uint8_t *) hdr);
 	if (p_len == 0)
@@ -245,15 +246,9 @@ void homectrl_finalize_packet (homectrl_hdr_t *hdr, homectrl_type_e type)
 /* note: assumes echo request is contained in rxbuf */
 void homectrl_echo_packet (homectrl_ctx_t *ctx)
 {
-	homectrl_pkt_dbg_echo_t pkt;
-	uint8_t i;
+	homectrl_pkt_dbg_echo_t *pkt = (homectrl_pkt_dbg_echo_t *) ctx->rxbuf;
 
-	for (i=0; i<sizeof(pkt.data); i++)
-	{
-		pkt.data[i] = ((homectrl_pkt_dbg_echo_t *) ctx->rxbuf)->data[i];
-	}
-
-	homectrl_finalize_packet ((homectrl_hdr_t *) &pkt, ha_type_dbg_echo_reply);
+	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) pkt, ha_type_dbg_echo_reply);
 	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(homectrl_pkt_dbg_echo_t));
 }
 

@@ -7,11 +7,11 @@ SRC += debug.c
 SRC += ow_temp.c
 SRC += homectrl.c
 
-LIBS := ../common
 
 # MODULES := extlib/light_ws2812/light_ws2812_AVR/Light_WS2812
 
 # $LIBS defined through module makefiles
+MODULES += ../common 
 MODULES += lib/1wire
 #MODULES += lib/uart
 MODULES += lib/AVR-UART-lib

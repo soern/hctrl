@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <homectrl_common.h>
+
 #include "common.h"
 #include "usart.h"
 #include "adc.h"
@@ -126,7 +128,7 @@ void switch_task()
 	} else
 	{
 		uint8_t sw_state = (PIND & (_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6))) >> 3;
-		homectrl_swstat_set (select_block, sw_state);
+		swctrl_swstat_set (select_block, sw_state);
 		period = 1;
 	}
 
@@ -220,6 +222,8 @@ void switch_task_OLD ()
 
 int main(void)
 {
+	homectrl_ctx_t ctx;
+
 	/* Block select outputs: Lower left PD7, PB0 .. PB4, lower right: PC0, PC1 */
 	DDRB |= (_BV(PB0) | _BV(PB1) | _BV(PB2) | _BV(PB3) | _BV(PB4));
 	DDRC |= (_BV(PC0) | _BV(PC1));
@@ -238,7 +242,8 @@ int main(void)
 
 	// DBG LED
 	DDRB |= _BV(PB5);
-
+	
+	homectrl_init (&ctx);
 
 	time_init();
 	adc_init();
@@ -246,7 +251,6 @@ int main(void)
 	//uart_init(BAUD_CALC(19200));
 	//uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
 
-	homectrl_init();
 	wdt_enable (WDTO_2S);
 	
 	
@@ -269,9 +273,9 @@ int main(void)
 	{
 		adc_tick();
 		switch_task();
-		homectrl_tick();
+		swctrl_tick();
 		ow_temp_tick();
-		homectrl_rx_handler();
+		homectrl_rx_handler(&ctx);
 
 		wdt_reset();
 	}

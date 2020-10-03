@@ -1,24 +1,24 @@
-#ifdef MCU
-	#ifdef F_CPU
-		#ifndef HOMECTRL_ON_MCU
-			#define HOMECTRL_ON_MCU 1
-		#endif
+#ifdef F_CPU
+	#ifndef HOMECTRL_ON_MCU
+		#define HOMECTRL_ON_MCU 1
 	#endif
-#endif
-
-#ifndef MCU
-	#ifndef F_CPU
-		#ifndef HOMECTRL_ON_HOST
-			#define HOMECTRL_ON_HOST 1
-		#endif
+#else
+	#ifndef HOMECTRL_ON_HOST
+		#define HOMECTRL_ON_HOST 1
 	#endif
 #endif
 
 #include <stdint.h>
+#include <stddef.h>
+#include "protocol.h"
+
 
 #ifdef HOMECTRL_ON_MCU
 	#include <usart.h>
 	#include <util/crc16.h>
+	#include <util/delay.h>
+	#include <avr/interrupt.h>
+	#include <avr/wdt.h>
 #else
 	#include <host_crc8.h>
 #endif
@@ -41,9 +41,21 @@ void _homectrl_reset_rxbuf (homectrl_ctx_t *ctx);
 void _homectrl_align_rxbuf (homectrl_ctx_t *ctx);
 uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx);
 uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt);
+
+/* @description generate a header's CRC and returns it. No modification to the hdr is made.
+ * @param packet_data pointer to the start of the packet (first header byte)
+ * @param packet_len length of the packet in bytes
+ */
 uint8_t homectrl_crc_packet (uint8_t *packet_data, uint8_t packet_len);
-void homectrl_fill_hdr (homectrl_hdr_t *hdr, homectrl_type_e type);
-void homectrl_finalize_packet (homectrl_hdr_t *hdr, homectrl_type_e type);
+
+/* @description fill standard header fields (id, preamble, type)
+ */
+void homectrl_fill_hdr (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr, homectrl_type_e type);
+
+/* @description set type, preamble, id and calculate CRC-8 in accordance with type and length
+ * @param hdr pointer to header (packet data)
+ */
+void homectrl_finalize_packet (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr, homectrl_type_e type);
 void homectrl_echo_packet (homectrl_ctx_t *ctx);
 
 #ifdef HOMECTRL_ON_MCU

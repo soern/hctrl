@@ -63,7 +63,7 @@ void swctrl_swstat_set (uint8_t in_block, uint8_t in_stat)
 }
 
 
-void swctrl_swstat_tx ()
+void swctrl_swstat_tx (homectrl_ctx_t *ctx)
 {
 	const uint8_t i_max = sizeof(sw_stat_t); 
 	uint8_t i;
@@ -78,13 +78,13 @@ void swctrl_swstat_tx ()
 		pkt.sw_stat[i] = sw_stat[i];
 	}
 
-	homectrl_finalize_packet ((homectrl_hdr_t *) &pkt, ha_type_swstat);
-	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(homectrl_pkt_swstat_t));
+	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_type_swstat);
+	homectrl_tx_packet (ctx, (uint8_t *) &pkt, sizeof(homectrl_pkt_swstat_t));
 }
 
 
 
-void swctrl_tick()
+void swctrl_tick(homectrl_ctx_t *ctx)
 {
 	/* last switchstate tx */
 	static uint16_t next_sw_tx = 0;
@@ -122,7 +122,7 @@ void swctrl_tick()
 			sw_prio_state--;
 			sw_tx_packets = 0;
 		}
-		homectrl_swstat_tx();
+		swctrl_swstat_tx(ctx);
 
 		switch (sw_prio_state)
 		{

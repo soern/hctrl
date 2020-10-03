@@ -39,30 +39,11 @@
 
 extern sw_stat_t sw_stat;
 
-void homectrl_tick();
-void homectrl_init();
-
-/* @description fill standard header fields (id, preamble, type)
- */
-void homectrl_fill_hdr (homectrl_hdr_t *, homectrl_type_e);
-
-/* @description generate a header's CRC and return it. No modification to the hdr is made.
- * @param packet_data pointer to the start of the packet (first header byte)
- * @param packet_len length of the packet in bytes
- */
-uint8_t homectrl_crc_packet (uint8_t *, uint8_t);
-
-/* @description set type, preamble, id and calculate CRC-8 in accordance with type and length
- * @param hdr pointer to header (packet data)
- */
-void homectrl_finalize_packet (homectrl_hdr_t *, homectrl_type_e);
+void swctrl_tick(homectrl_ctx_t *ctx);
 
 /* @description set current state of switch status */
-void homectrl_swstat_set (uint8_t in_block, uint8_t in_stat);
+void swctrl_swstat_set (uint8_t in_block, uint8_t in_stat);
 
 
-void homectrl_tx_packet (uint8_t *data, uint8_t len);
-
-void homectrl_rx_handler();
 
 #endif /* ifndef HOMECTRL_H */
