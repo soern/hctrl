@@ -1,7 +1,3 @@
-#include <stdint.h>
-#include <util/crc16.h>
-
-#include <usart.h>
 
 
 #pragma once
@@ -201,3 +197,79 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 	return 0;
 }
 
+uint8_t homectrl_crc_packet (uint8_t *packet_data, uint8_t packet_len)
+{
+	const uint8_t crc_pos = offsetof(homectrl_hdr_t, crc);
+	uint8_t c = HOMECTRL_CRC8_IV;
+	uint8_t i;
+	
+
+	for (i=0; i<packet_len; i++)
+	{
+		if (i == crc_pos)
+		{
+			c = _crc8_ccitt_update (c, 0x00);
+		} else
+		{
+			c = _crc8_ccitt_update (c, packet_data[i]);
+		}
+	}
+
+	return c;
+}
+
+void homectrl_fill_hdr (homectrl_hdr_t *hdr, homectrl_type_e type)
+{
+
+	hdr->pre = HOMECTRL_PREAMBLE;
+	hdr->type = type;
+	hdr->id = my_addr;
+}
+
+
+void homectrl_finalize_packet (homectrl_hdr_t *hdr, homectrl_type_e type)
+{
+	uint8_t p_len = sizeof(homectrl_hdr_t); /* default size */
+	homectrl_fill_hdr (hdr, type);
+
+	p_len = homectrl_pktlen (type, (uint8_t *) hdr);
+	if (p_len == 0)
+	{
+		/* unknown packet -- should not happen... */
+		return;
+	}
+
+	hdr->crc = homectrl_crc_packet ((uint8_t *) hdr, p_len);
+}
+
+/* note: assumes echo request is contained in rxbuf */
+void homectrl_echo_packet (homectrl_ctx_t *ctx)
+{
+	homectrl_pkt_dbg_echo_t pkt;
+	uint8_t i;
+
+	for (i=0; i<sizeof(pkt.data); i++)
+	{
+		pkt.data[i] = ((homectrl_pkt_dbg_echo_t *) ctx->rxbuf)->data[i];
+	}
+
+	homectrl_finalize_packet ((homectrl_hdr_t *) &pkt, ha_type_dbg_echo_reply);
+	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(homectrl_pkt_dbg_echo_t));
+}
+
+#ifdef HOMECTRL_ON_MCU
+void homectrl_tx_packet (uint8_t *data, uint8_t len)
+{
+	uint8_t i;
+	
+	PORTC |= _BV(PC3);
+	//_delay_us(500);
+	_delay_ms(2);
+	for (i=0; i<len; i++)
+		uart0_putc (data[i]);
+	
+	uart0_flush();
+	_delay_us(500);
+	PORTC &= ~(_BV(PC3));
+}
+#endif
