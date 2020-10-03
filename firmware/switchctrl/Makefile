@@ -13,7 +13,7 @@ SRC += homectrl.c
 # $LIBS defined through module makefiles, but must be declared here
 LIBS :=
 
-MODULES := ../common 
+MODULES := ../../common 
 MODULES += lib/1wire
 #MODULES += lib/uart
 MODULES += lib/AVR-UART-lib

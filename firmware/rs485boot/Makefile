@@ -12,7 +12,7 @@ MCU = atmega328p
 #CFLAGS += -DBOOTLOADER_PINNUM=PINC0
 
 
-MODULES := ../common 
+MODULES := ../../common 
 -include $(patsubst %, %/module.mk, $(MODULES))
 
 
