@@ -7,6 +7,7 @@ SRC += debug.c
 SRC += ow_temp.c
 SRC += homectrl.c
 
+LIBS := ../common
 
 # MODULES := extlib/light_ws2812/light_ws2812_AVR/Light_WS2812
 

@@ -1,6 +1,7 @@
+current_dir = $(dir $(lastword $(MAKEFILE_LIST)))
 
-LIBS += lib/1wire
-SRC += lib/1wire/onewire.c
-SRC += lib/1wire/ds18x20.c
+LIBS += $(current_dir) 
+SRC += $(current_dir)/onewire.c
+SRC += $(current_dir)/ds18x20.c
 
 
