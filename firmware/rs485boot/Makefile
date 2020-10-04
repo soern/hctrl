@@ -1,5 +1,11 @@
 PROJECTNAME = nakkaloader485
 
+FW_VER_MINOR := 1
+FW_VER_MAJOR := 0
+
+# timeout in seconds
+BL_TIMEOUT_S := 10
+
 SRC := nl485_main.c 
 SRC += time.c
 
@@ -10,7 +16,7 @@ SRC += time.c
 LIBS :=
 
 MODULES := ../../common 
-MODULES += ../lib/AVR-UART-lib
+MODULES += ../lib/uart
 -include $(patsubst %, %/module.mk, $(MODULES))
 
 
@@ -30,9 +36,10 @@ $(info OUT is $(OUT))
 MCU_TARGET    ?= atmega328p
 MCU_CC        ?= avr-gcc
 MCU_AS	      ?= avr-as
-OPTIMIZE      ?= -Os -O3
+OPTIMIZE      ?= -Os 
 WARNINGS      ?= -Wall -Winline
-DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV)
+DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV) -DFW_VER_MINOR=$(FW_VER_MINOR) -DFW_VER_MAJOR=$(FW_VER_MAJOR)
+DEFS          += -DBL_TIMEOUT_S=$(BL_TIMEOUT_S)
 LIBPARAMS     :=  $(addprefix -I,$(LIBS))
 CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS) -g
 ASFLAGS	      += -mmcu=avr5

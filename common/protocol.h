@@ -33,7 +33,8 @@ typedef enum __attribute__ ((__packed__))
 	ha_type_ctrl_push_page   = 0xc1, /* push page */
 	ha_type_ctrl_crc_page    = 0xc2, /* crc page */
 	ha_type_ctrl_commit_page = 0xc3, /* commit page  */
-	ha_type_ctrl_devinfo     = 0xc4, /* device info */
+
+	ha_type_devinfo          = 0xD1, /* device info */
 
 	/* bootloader */
 	ha_bl485_init            = 0xB1, /* init bootloader */
@@ -99,10 +100,13 @@ typedef struct
 /* device info */
 typedef struct
 {
+	homectrl_hdr_t hdr;
 	uint8_t ver_major;
 	uint8_t ver_minor;
 	uint8_t mode;
-
+	uint8_t uptime_s;
+	uint8_t uptime_m;
+	uint16_t uptime_h;
 } homectrl_pkt_devinfo_t;
 
 

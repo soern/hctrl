@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <stdio.h>
 #include "../../common/protocol.h"
+#include "../../common/homectrl_common.h"
 #include "../common/debug.h"
 #include <host_crc8.h>
 #include <mosquitto.h>
@@ -174,6 +175,20 @@ void mqtt_swctrl_tx (struct mosquitto *mqt, homectrl_pkt_swstat_t *pkt)
 }
 
 // return: total number of parsed bytes, <0 on error
+void hctrl_dump_pkt (uint8_t *buf, size_t len)
+{
+	size_t i;
+	char pstr[2048];
+
+	memset (pstr, '\0', sizeof(pstr));
+
+	for (i=0; i*3<sizeof(pstr) && i<len; i++)
+	{
+		sprintf (&pstr[i*3], "%02x ", buf[i]);
+	}
+	dbg ("packet dump: %s", pstr);
+}
+
 int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 {
 	int bytes_processed = -1;
@@ -218,6 +233,40 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 			
 			dbg ("received dbg msg: '%s'", dbg_str);
 			bytes_processed = raw_hdr_size + hp->len;
+		}
+		break;
+
+		case ha_type_devinfo:
+		{
+			uint8_t crc;
+			homectrl_pkt_devinfo_t *di = (homectrl_pkt_devinfo_t *) buf;
+
+			if (len < sizeof(homectrl_pkt_devinfo_t))
+			{
+				dbg ("received to short devinfo packet. rxlen = %i, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
+				hctrl_dump_pkt (buf, len);
+				return - __LINE__;
+			}
+
+
+
+			dbg ("devinfo packet: src %02x, mode %s, version %u.%u, uptime %u hr %um %us, chk: %02x",
+				di->hdr.id,
+				(di->mode == 1) ? "bootloader": "normal",
+				di->ver_major,
+				di->ver_minor,
+				di->uptime_h,
+				di->uptime_m,
+				di->uptime_s,
+				di->hdr.crc);
+			
+			crc = homectrl_crc_packet ((uint8_t *) di, sizeof(homectrl_pkt_devinfo_t));
+			if (crc != di->hdr.crc)
+			{
+				dbg ("wrong crc! expected %02x, got %02x", crc, di->hdr.crc);
+
+			}
+			bytes_processed = sizeof(homectrl_pkt_devinfo_t);
 		}
 		break;
 

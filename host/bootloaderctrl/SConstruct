@@ -1,5 +1,5 @@
 import sys,glob,os
 envprog = Environment(LIBPATH = ['./'], CPPPATH = ['./','../common/','../../common/'], parse_flags='-lm -lmosquitto')
 
-testbuild = envprog.Program ('bootloaderctrl', ['main.c','../common/host_crc8.c'])
+testbuild = envprog.Program ('bootloaderctrl', ['main.c','../common/host_crc8.c','../../common/homectrl_common.c'])
 

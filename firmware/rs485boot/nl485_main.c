@@ -96,12 +96,16 @@ int main (void)
 //int __attribute__ ((naked)) main (void)
 {
 	homectrl_ctx_t ctx;
-
+	uint8_t time_last_s = 0, time_s = 0;
+	uint8_t last_tx_s = 0;
+	uint8_t seen_host = 0;
 	
 
 	/* move interrupt vector table to bootloader section */
 	cli();
 
+/* dryrun mode -- disabled */
+#if 0
 	#if (MCU == atmega328p) || (MCU == atmega168)
 	MCUCR = (1<<IVCE);
 	MCUCR = (1<<IVSEL);
@@ -109,15 +113,51 @@ int main (void)
 	GICR = (1<<IVCE);
 	GICR = (1<<IVSEL);
 	#endif
+#endif
 	sei();
 	
 	homectrl_init (&ctx);
+	homectrl_tx_devinfo (&ctx, 1, time_get_s(), time_get_m(), time_get_uptime_h());
 	
 	time_init();
-	
+	time_last_s = time_get_s();
 
 	while (2)
 	{
+		uint8_t rv;
+		rv = homectrl_rx_handler (&ctx);
+		
+		if (rv != HOMECTRL_RX_DATA_NONE)
+		{
+			homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx.rxbuf;
 
+			switch (hdr->type)
+			{
+				case ha_bl485_init:
+					seen_host = 1;
+				break;
+				case ha_bl485_boot:
+					bl485_boot_app();
+				break;
+			}
+		}
+
+		/* timeout handling */
+		if (time_get_s() != time_last_s)
+		{
+			time_last_s = time_get_s();
+			time_s++;
+
+			if (!seen_host)
+				homectrl_tx_devinfo (&ctx, 1, time_get_s(), time_get_m(), time_get_uptime_h());
+		}
+
+		if (time_s >= BL_TIMEOUT_S && !seen_host)
+		{
+			bl485_boot_app ();
+		}
+
+		if (rv == HCTRL_RX_DATA_NONE)
+			continue;
 	}
 }

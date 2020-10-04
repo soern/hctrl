@@ -91,7 +91,7 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 				continue; /* don't increment, wait until preamble is received */
 		}
 	#else
-		#error HOST CODE IS MISSING HERE.
+		/* HOST CODE IS MISSING HERE. */
 	#endif
 		ctx->rxbuf_len++;
 	}
@@ -143,7 +143,7 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	{
 		case ha_type_dbg_echo_rq:
 			hdr->type = ha_type_dbg_echo_reply;
-			homectrl_tx_packet (ctx->rxbuf, sizeof(homectrl_pkt_dbg_echo_t));
+			homectrl_echo_packet (ctx);
 		break;
 	#if HOMECTRL_ON_MCU
 		case ha_type_ctrl_rst:
@@ -168,6 +168,24 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	ctx->expect_len = 0;
 	_homectrl_reset_rxbuf(ctx);
 	return HCTRL_RX_DATA_NONE;
+}
+
+void homectrl_tx_devinfo (homectrl_ctx_t *ctx, uint8_t bl_mode,
+	uint8_t uptime_s, uint8_t uptime_m, uint16_t uptime_h)
+{
+#ifdef HOMECTRL_ON_MCU
+	homectrl_pkt_devinfo_t pkt;
+	
+	pkt.mode = bl_mode;
+	pkt.ver_minor = FW_VER_MINOR;
+	pkt.ver_major = FW_VER_MAJOR;
+	pkt.uptime_s = uptime_s;
+	pkt.uptime_m = uptime_m;
+	pkt.uptime_h = uptime_h;
+	
+	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_type_devinfo);
+	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(homectrl_pkt_devinfo_t));
+#endif
 }
 
 uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
@@ -195,6 +213,9 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 		break;
 		case ha_type_ctrl_rst:
 			return sizeof(homectrl_pkt_ctrl_rst_t);
+		break;
+		case ha_type_devinfo:
+			return sizeof(homectrl_pkt_devinfo_t);
 		break;
 		default:
 			/* do nothing, return 0 at the end */
@@ -255,12 +276,12 @@ void homectrl_echo_packet (homectrl_ctx_t *ctx)
 	homectrl_pkt_dbg_echo_t *pkt = (homectrl_pkt_dbg_echo_t *) ctx->rxbuf;
 
 	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) pkt, ha_type_dbg_echo_reply);
-	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(homectrl_pkt_dbg_echo_t));
+	homectrl_tx_packet ((uint8_t *) pkt, sizeof(homectrl_pkt_dbg_echo_t));
 }
 
-#ifdef HOMECTRL_ON_MCU
 void homectrl_tx_packet (uint8_t *data, uint8_t len)
 {
+#ifdef HOMECTRL_ON_MCU
 	uint8_t i;
 	
 	PORTC |= _BV(PC3);
@@ -269,7 +290,7 @@ void homectrl_tx_packet (uint8_t *data, uint8_t len)
 	for (i=0; i<len; i++)
 		uart_putc (data[i]);
 	
-	_delay_ms(4); /* XXX this is crude. it should be disabled after the transmission actually ends */
+	_delay_ms(5); /* XXX this is crude. it should be disabled after the transmission actually ends */
 	PORTC &= ~(_BV(PC3));
-}
 #endif
+}

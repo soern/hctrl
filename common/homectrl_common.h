@@ -29,6 +29,8 @@
 #define HOMECTRL_RXBUF_LEN 140
 #define HOMECTRL_EEP_ADDR 0x00
 
+#define HCTRL_RX_DATA_NONE 0
+
 typedef struct
 {
 	uint8_t my_addr;
@@ -60,6 +62,7 @@ void homectrl_fill_hdr (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr, homectrl_type_
 void homectrl_finalize_packet (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr, homectrl_type_e type);
 void homectrl_echo_packet (homectrl_ctx_t *ctx);
 
-#ifdef HOMECTRL_ON_MCU
+void homectrl_tx_devinfo (homectrl_ctx_t *ctx, uint8_t bl_mode,
+	uint8_t uptime_s, uint8_t uptime_m, uint16_t uptime_h);
+
 void homectrl_tx_packet (uint8_t *data, uint8_t len);
-#endif

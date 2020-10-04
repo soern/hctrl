@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <stdio.h>
 #include "../../common/protocol.h"
+#include "../../common/homectrl_common.h"
 #include "../common/debug.h"
 #include <host_crc8.h>
 #include <sys/random.h>
@@ -77,6 +78,20 @@ void homectrl_handle_swstat (homectrl_pkt_swstat_t *pkt)
 	// to replace inner logic of swxtrl_tx
 }
 
+void hctrl_dump_pkt (uint8_t *buf, size_t len)
+{
+	size_t i;
+	char pstr[2048];
+
+	memset (pstr, '\0', sizeof(pstr));
+
+	for (i=0; i*3<sizeof(pstr) && i<len; i++)
+	{
+		sprintf (&pstr[i*3], "%02x ", buf[i]);
+	}
+	dbg ("packet dump: %s", pstr);
+}
+
 int hctrl_parse_pkt (uint8_t *buf, ssize_t len)
 {
 	int bytes_processed = -1;
@@ -127,14 +142,14 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len)
 		case ha_type_dbg_echo_rq:
 		{
 			uint8_t crc;
-			homectrl_pkt_dbg_echo *ec = (homectrl_pkt_dbg_echo *) buf;
+			homectrl_pkt_dbg_echo_t *ec = (homectrl_pkt_dbg_echo_t *) buf;
 
-			if (len < sizeof(homectrl_pkt_dbg_echo))
+			if (len < sizeof(homectrl_pkt_dbg_echo_t))
 			{
 				dbg ("received to short echo packet. rxlen = %i\n", len);
 				return - __LINE__;
 			}
-			crc = homectrl_crc_packet ((uint8_t *) ec, sizeof(homectrl_pkt_dbg_echo));
+			crc = homectrl_crc_packet ((uint8_t *) ec, sizeof(homectrl_pkt_dbg_echo_t));
 			
 			dbg ("echo packet: src %02x, data %02x %02x %02x %02x   %02x %02x %02x %02x, ... %02x %02x chk: %02x [%s]",
 				ec->hdr.id, 
@@ -143,7 +158,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len)
 				ec->hdr.crc,
 				buf[5], buf[6],
 				((ec->hdr.crc == crc) ? "\033[1;32mOK\033[0m" : "\033[1;31m**ERROR**\033[0m"));
-			bytes_processed = sizeof(homectrl_pkt_dbg_echo);
+			bytes_processed = sizeof(homectrl_pkt_dbg_echo_t);
 		}
 		break;
 
@@ -166,6 +181,40 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len)
 			
 			bytes_processed = sizeof(homectrl_pkt_swstat_t);
 
+		}
+		break;
+
+		case ha_type_devinfo:
+		{
+			uint8_t crc;
+			homectrl_pkt_devinfo_t *di = (homectrl_pkt_devinfo_t *) buf;
+
+			if (len < sizeof(homectrl_pkt_devinfo_t))
+			{
+				dbg ("received to short devinfo packet. rxlen = %i, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
+				hctrl_dump_pkt (buf, len);
+				return - __LINE__;
+			}
+
+
+
+			dbg ("devinfo packet: src %02x, mode %s, version %u.%u, uptime %u hr %um %us, chk: %02x",
+				di->hdr.id,
+				(di->mode == 1) ? "bootloader": "normal",
+				di->ver_major,
+				di->ver_minor,
+				di->uptime_h,
+				di->uptime_m,
+				di->uptime_s,
+				di->hdr.crc);
+			
+			crc = homectrl_crc_packet ((uint8_t *) di, sizeof(homectrl_pkt_devinfo_t));
+			if (crc != di->hdr.crc)
+			{
+				dbg ("wrong crc! expected %02x, got %02x", crc, di->hdr.crc);
+
+			}
+			bytes_processed = sizeof(homectrl_pkt_devinfo_t);
 		}
 		break;
 
@@ -231,7 +280,7 @@ int main (int ac, char *av[])
 	int fd = 0;
 	uint8_t i;
 	uint8_t target_addr = 0;
-	homectrl_pkt_dbg_echo pkt;
+	homectrl_pkt_dbg_echo_t pkt;
 	
 	/* args */
 	if (ac < 2)
