@@ -5,6 +5,8 @@ static volatile uint8_t  time_s;
 static volatile uint8_t  time_m;
 static volatile uint8_t  time_h;
 
+static volatile uint16_t uptime_h;
+
 void time_init()
 {
 	/* CLK / 64 ==> 250 ticks/ms */
@@ -19,6 +21,8 @@ void time_init()
 	time_s = 0;
 	time_m = 0;
 	time_h = 0;
+
+	uptime_h = 0;
 }
 
 uint8_t time_get_s()
@@ -45,6 +49,11 @@ uint8_t time_get_h()
 	return time_h;
 }
 
+uint16_t time_get_uptime_h()
+{
+	return uptime_h;
+}
+
 ISR(TIMER0_COMPA_vect)
 {
 	time_ms++;
@@ -65,4 +74,5 @@ ISR(TIMER0_COMPA_vect)
 	
 	time_m = 0;
 	time_h++;
+	uptime_h++;
 }

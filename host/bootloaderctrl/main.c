@@ -281,6 +281,10 @@ int main (int ac, char *av[])
 	uint8_t i;
 	uint8_t target_addr = 0;
 	homectrl_pkt_dbg_echo_t pkt;
+	homectrl_pkt_ctrl_rst_t pkt_rst;
+	homectrl_ctx_t ctx;
+	
+	homectrl_init (&ctx);
 	
 	/* args */
 	if (ac < 2)
@@ -300,6 +304,8 @@ int main (int ac, char *av[])
 		printf ("target addr is 0x%02x\n", target_addr);
 	}
 
+	ctx.my_addr = target_addr;
+
 	/* serial init foo */
 	strcpy (portname, "/dev/ttyUSB0");
 	if (ac == 3)
@@ -318,31 +324,28 @@ int main (int ac, char *av[])
 	set_interface_attribs (fd, B57600, 0);  // set speed to 115,200 bps, 8n1 (no parity)
 	//set_interface_attribs (fd, B19200, 0);  // set speed to 115,200 bps, 8n1 (no parity)
 	//set_blocking (fd, 0);                // set no blocking
-	
-	pkt.hdr.pre = HOMECTRL_PREAMBLE;
-	pkt.hdr.id = target_addr;
-	pkt.hdr.type = ha_type_dbg_echo_rq;
-	
+/*	
 	getrandom (pkt.data, sizeof(pkt.data), 0);
-
-	write (fd, &pkt, sizeof(pkt));
+	homectrl_finalize_packet (&ctx, &pkt.hdr, ha_type_dbg_echo_rq);
+	hctrl_dump_pkt ((uint8_t *) &pkt, sizeof(pkt));
+*/
+	homectrl_gen_reset (&ctx, (uint8_t *) &pkt_rst, target_addr);
+	hctrl_dump_pkt ((uint8_t *) &pkt_rst, sizeof(pkt_rst));
+	write (fd, &pkt, sizeof(pkt_rst));
 
 	usleep ((3 + 25) * 200 * sizeof(pkt));             // sleep enough to transmit the 7 plus
 	// receive 25:  approx 100 uS per char transmit
-	char buf [4096];
-
-	memset (buf, 0x00, sizeof(buf));
 
 	while (42)
 	{
-		ssize_t n = read (fd, buf, sizeof (buf));  // read up to 100 characters if ready to read
+		ssize_t n = read (fd, ctx.rxbuf, sizeof (ctx.rxbuf));  // read up to 100 characters if ready to read
 		size_t bpos = 0;
 		int rv;
 
 		while (n > 0)
 		{
 			int rv;
-			rv = hctrl_parse_pkt (&buf[bpos], n);
+			rv = hctrl_parse_pkt (&ctx.rxbuf[bpos], n);
 			if (rv < 0)
 			{
 				dbg ("dropped %i bytes due to parse_packet error %i", n, rv);

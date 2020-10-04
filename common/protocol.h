@@ -12,10 +12,8 @@
 #define HOMECTRL_PREAMBLE 0xAA
 
 /* reset magic */
-#define HOMECTRL_CTRL_RESET_M0 0x89
-#define HOMECTRL_CTRL_RESET_M1 0x11
-#define HOMECTRL_CTRL_RESET_M2 0xf9
-#define HOMECTRL_CTRL_RESET_M3 0xe7
+#define HOMECTRL_CTRL_RESET_M0 0x59
+//#define HOMECTRL_CTRL_RESET_M1 0x16 /* not used */
 
 
 /* header size of a given packet type minus sizeof(pointer) */
@@ -88,7 +86,7 @@ typedef struct
 typedef struct
 {
 	homectrl_hdr_t hdr;
-	uint8_t magic[4];          /* reset magic */
+	uint8_t magic;          /* reset magic */
 } homectrl_pkt_ctrl_rst_t;
 
 typedef struct
@@ -112,16 +110,19 @@ typedef struct
 
 typedef struct
 {
+	homectrl_hdr_t hdr;
 	uint16_t page;
 	uint16_t crc16;
 	uint8_t data[128];
 } bl485_fill_page_t;
 
-typedef enum
+
+typedef struct
 {
-	bl485_error_none = 0xE0,
-	bl485_error_crc  = 0xEC
+	homectrl_hdr_t hdr;
+	uint8_t errornum;
 } bl485_error_t;
+
 
 /* biggest possible rx buffer */
 #define HOMECTRL_RX_BUF_SIZE sizeof(homectrl_pkt_dbg_str_t)

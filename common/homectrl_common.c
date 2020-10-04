@@ -10,6 +10,8 @@ void homectrl_init (homectrl_ctx_t *ctx)
 	ctx->expect_len = 0;
 #if HOMECTRL_ON_MCU
 	ctx->my_addr = eeprom_read_byte (HOMECTRL_EEP_ADDR);
+#else
+	ctx->my_addr = 0x00;
 #endif
 }
 
@@ -67,6 +69,7 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 {
 	static uint8_t init_done = 0;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
+	uint8_t pkt_crc;
 	
 	if (!init_done)
 	{
@@ -77,6 +80,7 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	for (; ctx->rxbuf_len<HOMECTRL_RX_BUF_SIZE;)
 	{
 		unsigned int rv;
+		/* HOST CODE IS MISSING HERE. */
 	#if HOMECTRL_ON_MCU	
 		rv = uart_getc();
 
@@ -90,8 +94,6 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 			if (hdr->pre != HOMECTRL_PREAMBLE)
 				continue; /* don't increment, wait until preamble is received */
 		}
-	#else
-		/* HOST CODE IS MISSING HERE. */
 	#endif
 		ctx->rxbuf_len++;
 	}
@@ -114,29 +116,25 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 		}
 
 		ctx->expect_len = homectrl_pktlen (hdr->type, ctx->rxbuf);
+			PORTB ^= _BV(PB5);
 
 		if (ctx->expect_len == 0)
 		{
 			_homectrl_align_rxbuf(ctx);
 			return HCTRL_RX_DATA_NONE; /* try again next call */
 		}
-
-		switch (hdr->type)
-		{
-			case ha_type_dbg_echo_rq:
-				ctx->expect_len = sizeof(ha_type_dbg_echo_rq);
-			break;
-			case ha_type_ctrl_rst:
-				ctx->expect_len = sizeof(ha_type_ctrl_rst);
-			break;
-			default:
-				_homectrl_align_rxbuf(ctx);
-				return HCTRL_RX_DATA_NONE; /* try again next call */
-		}
 	}
 
 	if (ctx->expect_len < ctx->rxbuf_len)
 		return HCTRL_RX_DATA_NONE;
+	
+	pkt_crc = homectrl_crc_packet (ctx->rxbuf, ctx->expect_len);
+	if (hdr->crc != pkt_crc)
+	{
+		_homectrl_align_rxbuf(ctx);
+		//PORTB ^= _BV(PB5);
+		return HCTRL_RX_DATA_NONE;
+	}
 	
 	/* this is the default handler for common types. all other types need to be handled by the calling func */
 	switch (hdr->type)
@@ -145,19 +143,16 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 			hdr->type = ha_type_dbg_echo_reply;
 			homectrl_echo_packet (ctx);
 		break;
-	#if HOMECTRL_ON_MCU
+	#ifdef HOMECTRL_ON_MCU
 		case ha_type_ctrl_rst:
 		{
-			homectrl_pkt_ctrl_rst_t *pkt = (homectrl_pkt_ctrl_rst_t *) ctx->rxbuf;
+			homectrl_pkt_ctrl_rst_t *pkt_in = (homectrl_pkt_ctrl_rst_t *) ctx->rxbuf;
 
-			if (pkt->magic[0] != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M0)) break;
-			if (pkt->magic[1] != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M1)) break;
-			if (pkt->magic[2] != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M2)) break;
-			if (pkt->magic[3] != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M3)) break;
+			if (pkt_in->magic != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M0)) break;
 
 			cli();
 			wdt_enable(WDTO_15MS);
-			while(23);
+			while(23) asm volatile ("nop");
 		}
 		break;
 	#endif
@@ -204,19 +199,22 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 		case ha_type_temp:
 			return sizeof(homectrl_pkt_temp_t);
 		break;
-		case ha_type_swstat:
-			return sizeof(homectrl_pkt_swstat_t);
-		break;
+		case ha_type_swstat:		return sizeof(homectrl_pkt_swstat_t);
+		
 		case ha_type_dbg_echo_reply:
-		case ha_type_dbg_echo_rq:
-			return sizeof(homectrl_pkt_dbg_echo_t);
-		break;
-		case ha_type_ctrl_rst:
-			return sizeof(homectrl_pkt_ctrl_rst_t);
-		break;
-		case ha_type_devinfo:
-			return sizeof(homectrl_pkt_devinfo_t);
-		break;
+		case ha_type_dbg_echo_rq:	return sizeof(homectrl_pkt_dbg_echo_t);
+		
+		case ha_type_ctrl_rst:		return sizeof(homectrl_pkt_ctrl_rst_t);
+		
+		case ha_type_devinfo:		return sizeof(homectrl_pkt_devinfo_t);
+		
+		case ha_bl485_fill_page:	return sizeof(bl485_fill_page_t);
+		
+		case ha_bl485_error:		return sizeof(bl485_error_t);
+		
+		case ha_bl485_init:
+		case ha_bl485_boot:		return sizeof(homectrl_hdr_t);
+
 		default:
 			/* do nothing, return 0 at the end */
 		break;
@@ -277,6 +275,14 @@ void homectrl_echo_packet (homectrl_ctx_t *ctx)
 
 	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) pkt, ha_type_dbg_echo_reply);
 	homectrl_tx_packet ((uint8_t *) pkt, sizeof(homectrl_pkt_dbg_echo_t));
+}
+
+void homectrl_gen_reset (homectrl_ctx_t *ctx, uint8_t *pktbuf, uint8_t target_addr)
+{
+	homectrl_pkt_ctrl_rst_t *r = (homectrl_pkt_ctrl_rst_t *) pktbuf;
+
+	r->magic = target_addr ^ HOMECTRL_CTRL_RESET_M0;
+	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) pktbuf, ha_type_ctrl_rst);
 }
 
 void homectrl_tx_packet (uint8_t *data, uint8_t len)

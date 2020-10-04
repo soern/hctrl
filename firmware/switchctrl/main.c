@@ -259,7 +259,7 @@ int main(void)
 
 	ow_temp_init();
 
-	uart_puts("\r\nhello there. this is a test.\r\n");
+	homectrl_tx_devinfo (&ctx, 0, time_get_s(), time_get_m(), time_get_uptime_h());
 
 
 	/*

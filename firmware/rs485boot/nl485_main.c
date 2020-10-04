@@ -100,9 +100,16 @@ int main (void)
 	uint8_t last_tx_s = 0;
 	uint8_t seen_host = 0;
 	
-
 	/* move interrupt vector table to bootloader section */
 	cli();
+	
+	/* RS485 ~read_enable / tx_enable */
+	DDRC |= (_BV(PC3));
+	PORTC &= ~(_BV(PC3));
+	
+	/* debug led */
+	DDRB |= (_BV(PB5));
+	PORTB &= ~(_BV(PB5));
 
 /* dryrun mode -- disabled */
 #if 0
@@ -114,9 +121,10 @@ int main (void)
 	GICR = (1<<IVSEL);
 	#endif
 #endif
+	homectrl_init (&ctx);
+	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
 	sei();
 	
-	homectrl_init (&ctx);
 	homectrl_tx_devinfo (&ctx, 1, time_get_s(), time_get_m(), time_get_uptime_h());
 	
 	time_init();
@@ -125,23 +133,9 @@ int main (void)
 	while (2)
 	{
 		uint8_t rv;
+		homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx.rxbuf;
 		rv = homectrl_rx_handler (&ctx);
 		
-		if (rv != HOMECTRL_RX_DATA_NONE)
-		{
-			homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx.rxbuf;
-
-			switch (hdr->type)
-			{
-				case ha_bl485_init:
-					seen_host = 1;
-				break;
-				case ha_bl485_boot:
-					bl485_boot_app();
-				break;
-			}
-		}
-
 		/* timeout handling */
 		if (time_get_s() != time_last_s)
 		{
@@ -159,5 +153,22 @@ int main (void)
 
 		if (rv == HCTRL_RX_DATA_NONE)
 			continue;
+		
+		/* RX'd somethin ! */
+		switch (hdr->type)
+		{
+			case ha_bl485_init:
+				seen_host = 1;
+			break;
+			case ha_bl485_boot:
+				bl485_boot_app();
+			break;
+			case ha_bl485_fill_page:
+			{
+				bl485_fill_page_t *fp = ctx.rxbuf;
+
+			}
+			break;
+		}
 	}
 }

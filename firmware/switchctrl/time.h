@@ -20,4 +20,6 @@ uint8_t time_get_s();
 uint8_t time_get_m();
 uint8_t time_get_h();
 
+uint16_t time_get_uptime_h();
+
 #endif
