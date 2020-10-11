@@ -28,9 +28,6 @@ typedef enum __attribute__ ((__packed__))
 	ha_type_dbg_echo_rq      = 0xfe, /* echo data request */
 	ha_type_dbg_echo_reply   = 0xfa, /* echo data reply */
 	ha_type_ctrl_rst         = 0xc0, /* reset device */
-	ha_type_ctrl_push_page   = 0xc1, /* push page */
-	ha_type_ctrl_crc_page    = 0xc2, /* crc page */
-	ha_type_ctrl_commit_page = 0xc3, /* commit page  */
 
 	ha_type_devinfo          = 0xD1, /* device info */
 
@@ -113,7 +110,7 @@ typedef struct
 	homectrl_hdr_t hdr;
 	uint16_t page;
 	uint16_t crc16;
-	uint8_t data[128];
+	uint8_t data[16];
 } bl485_fill_page_t;
 
 

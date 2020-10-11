@@ -224,6 +224,12 @@ void switch_task_OLD ()
 int main(void)
 {
 	homectrl_ctx_t ctx;
+	cli();
+	wdt_reset();
+	wdt_disable();
+	MCUSR &= ~(_BV(WDRF));
+	MCUCR |= _BV(IVCE);
+	MCUCR &= ~(_BV(IVSEL));
 
 	/* Block select outputs: Lower left PD7, PB0 .. PB4, lower right: PC0, PC1 */
 	DDRB |= (_BV(PB0) | _BV(PB1) | _BV(PB2) | _BV(PB3) | _BV(PB4));

@@ -1,5 +1,6 @@
 #include "host_crc8.h"
 
+#pragma pack(push,1)
 uint8_t _crc8_ccitt_update (uint8_t inCrc, uint8_t inData)
 {
 	uint8_t   i;
@@ -20,4 +21,4 @@ uint8_t _crc8_ccitt_update (uint8_t inCrc, uint8_t inData)
 	}
 	return data;
 }
-
+#pragma pack(pop)

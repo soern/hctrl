@@ -25,7 +25,10 @@ OBJ := $(patsubst %.c, %.o, $(filter %.c,$(SRC)))
 
 # hardware revision 
 HWREV         := 0
+#BOOT_SECTION_START := 0x0
 
+# THE ADDRESS IN THE FUCKING DATASHEET IS A WORD ADDRESS!!!
+BOOT_SECTION_START := 0x7000
 
 # HFUSE=0xd9
 # LFUSE=0x77
@@ -40,18 +43,23 @@ OPTIMIZE      ?= -Os
 WARNINGS      ?= -Wall -Winline
 DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV) -DFW_VER_MINOR=$(FW_VER_MINOR) -DFW_VER_MAJOR=$(FW_VER_MAJOR)
 DEFS          += -DBL_TIMEOUT_S=$(BL_TIMEOUT_S)
+DEFS          += -DIS_BOOTLOADER=1
 LIBPARAMS     :=  $(addprefix -I,$(LIBS))
 CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS) -g
-ASFLAGS	      += -mmcu=avr5
-LDFLAGS       = -Wl,-Map,$(OUT).map 
+CFLAGS        += -DBOOT_SECTION_START=$(BOOT_SECTION_START)
+#ASFLAGS	      += -mmcu=avr5
+ASFLAGS	      += -mmcu=$(MCU_TARGET)
+LDFLAGS       =  -Wl,--section-start=.text=$(BOOT_SECTION_START) 
+LDFLAGS       += -Wl,-Map,$(OUT).map
 
 # External Tools
 OBJCOPY       ?= avr-objcopy
 OBJDUMP       ?= avr-objdump
 # 
 
-#FLASHCMD      ?= avrdude -c arduino -b 115200 -p $(MCU_TARGET) -P /dev/ttyUSB1 -U flash:w:$(OUT).hex
-FLASHCMD      ?= avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB1 -U flash:w:$(OUT).hex
+###FLASHCMD      ?= avrdude -c arduino -b 115200 -p $(MCU_TARGET) -P /dev/ttyUSB1 -U flash:w:$(OUT).hex
+#FLASHCMD      ?= avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB1 -U flash:w:$(OUT).hex
+FLASHCMD      ?= avrdude -c usbasp -p $(MCU_TARGET) -U flash:w:$(OUT).hex
 ERASECMD      ?= # avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB0 -e
 
 #############################################################################

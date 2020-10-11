@@ -4,6 +4,12 @@
 #include <termios.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <assert.h>
+
 #include "../../common/protocol.h"
 #include "../../common/homectrl_common.h"
 #include "../common/debug.h"
@@ -16,11 +22,28 @@
 
 /* debug output */
 int _dbg_file = 2;
+typedef enum {
+	state_wait_for_target,
+	state_wait_for_response,
+	state_done
+} bl_host_state_e;
 
-int set_interface_attribs (int fd, int speed, int parity)
+typedef struct 
+{
+	uint8_t *file_buf;
+	size_t file_size;
+	int serial_fd;
+	uint32_t page_num;
+	uint32_t page_size;
+	bl_host_state_e mystate;
+	homectrl_ctx_t *ctx;
+} bl_host_ctx_t;
+
+void hctrl_dump_pkt (uint8_t *buf, size_t len);
+int set_interface_attribs (int fd_serial, int speed, int parity)
 {
 	struct termios tty;
-	if (tcgetattr (fd, &tty) != 0)
+	if (tcgetattr (fd_serial, &tty) != 0)
 	{
 		err ("error %d from tcgetattr", errno);
 		return -1;
@@ -48,7 +71,7 @@ int set_interface_attribs (int fd, int speed, int parity)
 	tty.c_cflag &= ~CSTOPB;
 	tty.c_cflag &= ~CRTSCTS;
 
-	if (tcsetattr (fd, TCSANOW, &tty) != 0)
+	if (tcsetattr (fd_serial, TCSANOW, &tty) != 0)
 	{
 		err ("error %d from tcsetattr", errno);
 		return -1;
@@ -56,11 +79,11 @@ int set_interface_attribs (int fd, int speed, int parity)
 	return 0;
 }
 
-void set_blocking (int fd, int should_block)
+void set_blocking (int fd_serial, int should_block)
 {
 	struct termios tty;
 	memset (&tty, 0, sizeof tty);
-	if (tcgetattr (fd, &tty) != 0)
+	if (tcgetattr (fd_serial, &tty) != 0)
 	{
 		err ("error %d from tggetattr", errno);
 		return;
@@ -69,13 +92,70 @@ void set_blocking (int fd, int should_block)
 	tty.c_cc[VMIN]  = should_block ? 1 : 0;
 	tty.c_cc[VTIME] = 5;            // 0.5 seconds read timeout
 
-	if (tcsetattr (fd, TCSANOW, &tty) != 0)
+	if (tcsetattr (fd_serial, TCSANOW, &tty) != 0)
 	err ("error %d setting term attributes", errno);
 }
 
-void homectrl_handle_swstat (homectrl_pkt_swstat_t *pkt)
+uint16_t _bl_crc16 (uint16_t crc, uint8_t a)
 {
-	// to replace inner logic of swxtrl_tx
+	int i;
+
+	crc ^= a;
+	for (i = 0; i < 8; ++i)
+	{
+		if (crc & 1)
+			crc = (crc >> 1) ^ 0xA001;
+		else
+			crc = (crc >> 1);
+	}
+	return crc;
+}
+
+void bl_push_page (bl_host_ctx_t *hc)
+{
+	size_t offset = hc->page_size * hc->page_num;
+	size_t bytes_pending = 0;
+	size_t bytes_remaining= 0;
+	int i;
+	bl485_fill_page_t fpcmd;
+	const size_t max_tx_bytes = MIN(sizeof(fpcmd.data), hc->page_size);
+
+	memset (fpcmd.data, 0xff, sizeof(fpcmd.data));
+	dbg ("pushing page %i", hc->page_num);
+
+	if (offset >= hc->file_size)
+	{
+		hc->mystate = state_done;
+		return;
+	}
+	//assert (sizeof(fpcmd.data) >= hc->page_size);
+
+	bytes_remaining = hc->file_size - offset;
+	if (bytes_remaining > max_tx_bytes)
+		bytes_remaining = max_tx_bytes;
+
+	memcpy (fpcmd.data, hc->file_buf, bytes_remaining);
+	
+	fpcmd.crc16 = 0xFFFF;
+	for (i=0; i<sizeof(fpcmd.data); i++)
+	{
+		fpcmd.crc16 = _bl_crc16 (fpcmd.crc16, fpcmd.data[i]);
+	}
+	
+	fpcmd.page = hc->page_num;
+
+// XXX target thinks we have a wrong crc??
+	homectrl_finalize_packet (hc->ctx, (homectrl_hdr_t *) &fpcmd, ha_bl485_fill_page);
+	
+	assert (fpcmd.hdr.crc == homectrl_crc_packet ((uint8_t *) &fpcmd, sizeof(fpcmd)));
+	
+	i=0;
+	do
+	{
+		i += write (hc->serial_fd, (&fpcmd) + i, sizeof(fpcmd)-i);
+		dbg("wrote %i bytes", i);
+	} while (i<sizeof(fpcmd));
+	hctrl_dump_pkt ((uint8_t *) &fpcmd, sizeof(fpcmd));
 }
 
 void hctrl_dump_pkt (uint8_t *buf, size_t len)
@@ -92,7 +172,7 @@ void hctrl_dump_pkt (uint8_t *buf, size_t len)
 	dbg ("packet dump: %s", pstr);
 }
 
-int hctrl_parse_pkt (uint8_t *buf, ssize_t len)
+int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 {
 	int bytes_processed = -1;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) buf;
@@ -163,25 +243,6 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len)
 		break;
 
 		case ha_type_swstat:
-		{
-			uint8_t crc;
-			homectrl_pkt_swstat_t *st = (homectrl_pkt_swstat_t *) buf;
-
-			if (len < sizeof(homectrl_pkt_swstat_t))
-			{
-				dbg ("received to short swstat packet. rxlen = %i\n", len);
-				return - __LINE__;
-			}
-
-
-			crc = homectrl_crc_packet ((uint8_t *) st, sizeof(homectrl_pkt_swstat_t));
-			dbg ("swstat packet: src %02x, serial %02x, data %02x %02x %02x %02x, chk: %02x \t[%s]",
-				st->hdr.id, st->ser, st->sw_stat[3], st->sw_stat[2], st->sw_stat[1], st->sw_stat[0], st->hdr.crc,
-				((st->hdr.crc == crc) ? "\033[1;32mOK\033[0m" : "\033[1;31m**ERROR**\033[0m"));
-			
-			bytes_processed = sizeof(homectrl_pkt_swstat_t);
-
-		}
 		break;
 
 		case ha_type_devinfo:
@@ -215,23 +276,35 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len)
 
 			}
 			bytes_processed = sizeof(homectrl_pkt_devinfo_t);
+
+			usleep (150000);
+
+			bl_push_page (hc);
 		}
 		break;
 
-		case ha_type_temp:
+		
+		case ha_bl485_error:
 		{
-			const size_t raw_hdr_size = sizeof(homectrl_pkt_temp_t) - sizeof(((homectrl_pkt_temp_t *) 0)->data);
-			homectrl_pkt_temp_t *hp;
-			size_t i;
-			
-			if (len < sizeof(homectrl_pkt_temp_t))
+			bl485_error_t *pkt = (bl485_error_t *) buf;
+
+			switch (pkt->errornum)
 			{
-				dbg ("received to short temp reportpacket. rxlen = %i\n", len);
-				return - __LINE__;
+				case 0:
+					dbg("received E_NONE response.");
+					hc->page_num++;
+					bl_push_page (hc);
+				break;
+				case 0xEC:
+					/* CRC error */
+					dbg("target sent crc error, retransmitting");
+					bl_push_page (hc);
+				break;
+				default:
+					dbg("unknown error code received: %02x", pkt->errornum);
+					break;
 			}
-			
-			hp = (homectrl_pkt_temp_t *) buf;
-			bytes_processed = sizeof(homectrl_pkt_temp_t);
+			bytes_processed = sizeof(bl485_error_t);
 		}
 		break;
 
@@ -277,19 +350,22 @@ int main (int ac, char *av[])
 {
 	char portname[256];
 	char clientname[256];
-	int fd = 0;
+	int fd_serial = 0, fd_file = 0;
+	struct stat s;
 	uint8_t i;
 	uint8_t target_addr = 0;
+	uint8_t *fbuf;
 	homectrl_pkt_dbg_echo_t pkt;
 	homectrl_pkt_ctrl_rst_t pkt_rst;
 	homectrl_ctx_t ctx;
+	bl_host_ctx_t hc;
 	
 	homectrl_init (&ctx);
 	
 	/* args */
-	if (ac < 2)
+	if (ac < 3)
 	{
-		printf ("usage: %s <target> <serial_device>\n", av[0]);
+		printf ("usage: %s <target> <file> <serial_device>\n", av[0]);
 		return -1;
 	}
 
@@ -306,24 +382,46 @@ int main (int ac, char *av[])
 
 	ctx.my_addr = target_addr;
 
+	/* file handling */
+	fd_file = open(av[2], O_RDONLY);
+	if (fd_file < 0)
+	{
+		printf ("can't open file '%s'\n", av[2]);
+		return - __LINE__;
+	}
+	if (fstat (fd_file, &s) < 0)
+	{
+		printf ("can't stat file\n");
+		return - __LINE__;
+	}
+
+	hc.file_buf = mmap (NULL, s.st_size, PROT_READ, MAP_PRIVATE, fd_file, 0);
+	assert (hc.file_buf != NULL);
+
+	hc.file_size = s.st_size;
+	hc.page_size = 128; // XXX static
+	hc.page_num = 0;
+
 	/* serial init foo */
 	strcpy (portname, "/dev/ttyUSB0");
-	if (ac == 3)
+	if (ac == 4)
 	{
 		strncpy (portname, av[1], strlen(av[1]));
 	}
 	printf("using device %s\n", portname);
 
-	fd = open (portname, O_RDWR | O_NOCTTY | O_SYNC);
-	if (fd < 0)
+	fd_serial = open (portname, O_RDWR | O_NOCTTY | O_SYNC);
+	if (fd_serial < 0)
 	{
 		err ("error %d opening %s: %s", errno, portname, strerror (errno));
 		return -1;
 	}
+	hc.ctx = &ctx;
 	
-	set_interface_attribs (fd, B57600, 0);  // set speed to 115,200 bps, 8n1 (no parity)
-	//set_interface_attribs (fd, B19200, 0);  // set speed to 115,200 bps, 8n1 (no parity)
-	//set_blocking (fd, 0);                // set no blocking
+	set_interface_attribs (fd_serial, B57600, 0);  // set speed to 115,200 bps, 8n1 (no parity)
+	hc.serial_fd = fd_serial;
+	//set_interface_attribs (fd_serial, B19200, 0);  // set speed to 115,200 bps, 8n1 (no parity)
+	//set_blocking (fd_serial, 0);                // set no blocking
 /*	
 	getrandom (pkt.data, sizeof(pkt.data), 0);
 	homectrl_finalize_packet (&ctx, &pkt.hdr, ha_type_dbg_echo_rq);
@@ -331,21 +429,21 @@ int main (int ac, char *av[])
 */
 	homectrl_gen_reset (&ctx, (uint8_t *) &pkt_rst, target_addr);
 	hctrl_dump_pkt ((uint8_t *) &pkt_rst, sizeof(pkt_rst));
-	write (fd, &pkt, sizeof(pkt_rst));
+	write (fd_serial, &pkt_rst, sizeof(pkt_rst));
 
 	usleep ((3 + 25) * 200 * sizeof(pkt));             // sleep enough to transmit the 7 plus
 	// receive 25:  approx 100 uS per char transmit
 
 	while (42)
 	{
-		ssize_t n = read (fd, ctx.rxbuf, sizeof (ctx.rxbuf));  // read up to 100 characters if ready to read
+		ssize_t n = read (fd_serial, ctx.rxbuf, sizeof (ctx.rxbuf));  // read up to 100 characters if ready to read
 		size_t bpos = 0;
 		int rv;
 
 		while (n > 0)
 		{
 			int rv;
-			rv = hctrl_parse_pkt (&ctx.rxbuf[bpos], n);
+			rv = hctrl_parse_pkt (&ctx.rxbuf[bpos], n, &hc);
 			if (rv < 0)
 			{
 				dbg ("dropped %i bytes due to parse_packet error %i", n, rv);

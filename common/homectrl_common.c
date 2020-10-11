@@ -1,7 +1,5 @@
 #include "homectrl_common.h"
 
-#define HCTRL_RX_DATA_READY 1
-#define HCTRL_RX_DATA_NONE  0
 
 
 void homectrl_init (homectrl_ctx_t *ctx)
@@ -112,12 +110,13 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 		if (hdr->id != ctx->my_addr)
 		{
 			_homectrl_align_rxbuf(ctx);
+
 			return HCTRL_RX_DATA_NONE;
 		}
 
 		ctx->expect_len = homectrl_pktlen (hdr->type, ctx->rxbuf);
-			PORTB ^= _BV(PB5);
-
+		
+		/* unknown packet type */
 		if (ctx->expect_len == 0)
 		{
 			_homectrl_align_rxbuf(ctx);
@@ -125,14 +124,16 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 		}
 	}
 
-	if (ctx->expect_len < ctx->rxbuf_len)
+	if (ctx->expect_len > ctx->rxbuf_len)
 		return HCTRL_RX_DATA_NONE;
 	
+	/* expect_len <= rxbuf_len ==> fully received */
+
 	pkt_crc = homectrl_crc_packet (ctx->rxbuf, ctx->expect_len);
 	if (hdr->crc != pkt_crc)
 	{
 		_homectrl_align_rxbuf(ctx);
-		//PORTB ^= _BV(PB5);
+		ctx->expect_len = 0;
 		return HCTRL_RX_DATA_NONE;
 	}
 	
@@ -144,17 +145,23 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 			homectrl_echo_packet (ctx);
 		break;
 	#ifdef HOMECTRL_ON_MCU
+		#ifndef IS_BOOTLOADER
 		case ha_type_ctrl_rst:
 		{
+			/* do nothing if compiled for the bootloader */
 			homectrl_pkt_ctrl_rst_t *pkt_in = (homectrl_pkt_ctrl_rst_t *) ctx->rxbuf;
 
 			if (pkt_in->magic != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M0)) break;
-
+			
+			_homectrl_reset_rxbuf(ctx);
 			cli();
-			wdt_enable(WDTO_15MS);
+			wdt_disable();
+			wdt_reset();
+			wdt_enable(WDTO_8S);
 			while(23) asm volatile ("nop");
 		}
 		break;
+		#endif
 	#endif
 		default:
 			return HCTRL_RX_DATA_READY; /* let it be handled by calling function */ 
@@ -292,7 +299,7 @@ void homectrl_tx_packet (uint8_t *data, uint8_t len)
 	
 	PORTC |= _BV(PC3);
 	//_delay_us(500);
-	_delay_ms(2);
+	_delay_ms(3);
 	for (i=0; i<len; i++)
 		uart_putc (data[i]);
 	

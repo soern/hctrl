@@ -19,6 +19,7 @@
  */
 #include <inttypes.h>
 #include <avr/io.h>
+#include <avr/wdt.h>
 #include <avr/boot.h>
 #include <avr/interrupt.h>
 #include <avr/pgmspace.h>
@@ -34,6 +35,15 @@
 
 
 static void (*app_ptr)(void) = (void *)0x0000;
+
+void bl485_tx_error (homectrl_ctx_t *ctx, uint8_t ecode)
+{
+	bl485_error_t epk;
+
+	epk.errornum = ecode;
+	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &epk, ha_bl485_error);
+	homectrl_tx_packet ((uint8_t *) &epk, sizeof(epk));
+}
 
 void boot_program_page (uint32_t page, uint8_t *buf)
 {
@@ -69,16 +79,15 @@ void boot_program_page (uint32_t page, uint8_t *buf)
 static void bl485_boot_app ( void )
 {
 	cli();
+	
+	/* sort of failsafe in case the app is fried */
+	wdt_enable (WDTO_2S);
 
-	//move interrupts back 
 	#if (MCU == atmega328p) || (MCU == atmega168)
 	MCUCR = _BV(IVCE);
-	MCUCR &= ~(_BV(IVSEL));
-	//MCUCR = 0x00;
-	#else
-	GICR = (1 << IVCE);
-	GICR = 0;
+	MCUCR = 0x00;
 	#endif
+
 
 	app_ptr();
 }
@@ -111,24 +120,29 @@ int main (void)
 	DDRB |= (_BV(PB5));
 	PORTB &= ~(_BV(PB5));
 
-/* dryrun mode -- disabled */
-#if 0
+	/* tx pin */
+	DDRD |= (_BV(PD0));
+
 	#if (MCU == atmega328p) || (MCU == atmega168)
-	MCUCR = (1<<IVCE);
+	MCUCR = _BV(IVCE);
 	MCUCR = (1<<IVSEL);
 	#else
-	GICR = (1<<IVCE);
-	GICR = (1<<IVSEL);
+		#error MCU not defined, edit the makefile.
 	#endif
-#endif
+	
+	wdt_reset();
+	wdt_disable();
+
 	homectrl_init (&ctx);
 	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
+
+
+	time_init();
+	time_last_s = time_get_s();
 	sei();
 	
 	homectrl_tx_devinfo (&ctx, 1, time_get_s(), time_get_m(), time_get_uptime_h());
 	
-	time_init();
-	time_last_s = time_get_s();
 
 	while (2)
 	{
@@ -151,9 +165,12 @@ int main (void)
 			bl485_boot_app ();
 		}
 
-		if (rv == HCTRL_RX_DATA_NONE)
+		if (rv != HCTRL_RX_DATA_READY)
 			continue;
 		
+	#if HOMECTRL_ON_MCU
+		PORTB ^= _BV(PB5); 
+	#endif
 		/* RX'd somethin ! */
 		switch (hdr->type)
 		{
@@ -166,9 +183,29 @@ int main (void)
 			case ha_bl485_fill_page:
 			{
 				bl485_fill_page_t *fp = ctx.rxbuf;
+				uint16_t local_crc = 0xffff;
+				uint8_t i;
+				seen_host = 1;
 
+				for (i=0; i<SPM_PAGESIZE; i++)
+				{
+					local_crc = _crc16_update (local_crc, fp->data[i]);
+				}
+
+				if (local_crc != fp->crc16)
+				{
+					bl485_tx_error (&ctx, 0xEC);
+					break;
+				}
+
+				boot_program_page (fp->page, fp->data);
+				bl485_tx_error (&ctx, 0x00);
 			}
 			break;
+			default:
+			break;
 		}
+		ctx.expect_len = 0;
+		_homectrl_reset_rxbuf(&ctx);
 	}
 }

@@ -20,16 +20,19 @@
 	#include <avr/interrupt.h>
 	#include <avr/eeprom.h>
 	#include <avr/wdt.h>
-#else
+#endif
+
+#if HOMECTRL_ON_HOST
 	#include <host_crc8.h>
 #endif
 
 #pragma once
 
-#define HOMECTRL_RXBUF_LEN 140
+#define HOMECTRL_RXBUF_LEN 150
 #define HOMECTRL_EEP_ADDR 0x00
 
-#define HCTRL_RX_DATA_NONE 0
+#define HCTRL_RX_DATA_READY 1
+#define HCTRL_RX_DATA_NONE  0
 
 typedef struct
 {
