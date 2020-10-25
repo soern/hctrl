@@ -225,7 +225,6 @@ int main(void)
 {
 	homectrl_ctx_t ctx;
 	cli();
-	wdt_reset();
 	wdt_disable();
 	MCUSR &= ~(_BV(WDRF));
 	MCUCR |= _BV(IVCE);

@@ -35,6 +35,7 @@
 
 
 static void (*app_ptr)(void) = (void *)0x0000;
+static uint8_t pdata[SPM_PAGESIZE];
 
 void bl485_tx_error (homectrl_ctx_t *ctx, uint8_t ecode)
 {
@@ -45,10 +46,14 @@ void bl485_tx_error (homectrl_ctx_t *ctx, uint8_t ecode)
 	homectrl_tx_packet ((uint8_t *) &epk, sizeof(epk));
 }
 
-void boot_program_page (uint32_t page, uint8_t *buf)
+void boot_program_page (uint16_t in_page, uint8_t *buf)
 {
 	uint16_t i;
 	uint8_t sreg;
+	uint32_t page = in_page;
+	#if HOMECTRL_ON_MCU
+		PORTB ^= _BV(PB5); 
+	#endif
 
 	sreg = SREG;
 	cli();
@@ -73,6 +78,43 @@ void boot_program_page (uint32_t page, uint8_t *buf)
 
 	// Re-enable interrupts (if they were ever enabled).
 	SREG = sreg;
+	#if HOMECTRL_ON_MCU
+		PORTB ^= _BV(PB5); 
+	#endif
+}
+
+uint8_t bl485_fill_page (bl485_fill_page_t *fp)
+{
+	uint8_t i, o = fp->offset;
+
+	for (i=0; i<sizeof(fp->data); i++)
+	{
+		if (o >= SPM_PAGESIZE)
+			return 1;
+		pdata[o] = fp->data[i];
+		o++;
+	}
+
+	if (o == SPM_PAGESIZE)
+		return 2;
+	
+	return 0;
+}
+
+void bl485_tx_crc16 (homectrl_ctx_t *ctx)
+{
+	bl485_crc_page_t pkt;
+	uint8_t i;
+
+	pkt.crc16 = 0xffff;
+
+	for (i=0; i<SPM_PAGESIZE; i++)
+	{
+		pkt.crc16 = _crc16_update (pkt.crc16, pdata[i]);
+	}
+
+	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_bl485_crc_page);
+	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(pkt));
 }
 
 
@@ -80,13 +122,14 @@ static void bl485_boot_app ( void )
 {
 	cli();
 	
-	/* sort of failsafe in case the app is fried */
-	wdt_enable (WDTO_2S);
 
 	#if (MCU == atmega328p) || (MCU == atmega168)
 	MCUCR = _BV(IVCE);
 	MCUCR = 0x00;
 	#endif
+	
+	/* sort of failsafe in case the app is fried */
+	wdt_enable (WDTO_2S);
 
 
 	app_ptr();
@@ -108,6 +151,12 @@ int main (void)
 	uint8_t time_last_s = 0, time_s = 0;
 	uint8_t last_tx_s = 0;
 	uint8_t seen_host = 0;
+
+	uint16_t current_page = 0;
+
+	/* WDT reset flag clear */
+	MCUSR &= ~(1 << WDRF);
+	wdt_disable();
 	
 	/* move interrupt vector table to bootloader section */
 	cli();
@@ -122,6 +171,9 @@ int main (void)
 
 	/* tx pin */
 	DDRD |= (_BV(PD0));
+	/* rx pullup */
+	PORTD |= _BV(PD1);
+	
 
 	#if (MCU == atmega328p) || (MCU == atmega168)
 	MCUCR = _BV(IVCE);
@@ -130,8 +182,6 @@ int main (void)
 		#error MCU not defined, edit the makefile.
 	#endif
 	
-	wdt_reset();
-	wdt_disable();
 
 	homectrl_init (&ctx);
 	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
@@ -168,9 +218,6 @@ int main (void)
 		if (rv != HCTRL_RX_DATA_READY)
 			continue;
 		
-	#if HOMECTRL_ON_MCU
-		PORTB ^= _BV(PB5); 
-	#endif
 		/* RX'd somethin ! */
 		switch (hdr->type)
 		{
@@ -181,6 +228,25 @@ int main (void)
 				bl485_boot_app();
 			break;
 			case ha_bl485_fill_page:
+			{
+				uint8_t rv = bl485_fill_page ((bl485_fill_page_t *) ctx.rxbuf);
+				seen_host = 1;
+
+				if (rv != 2)
+					break;
+
+				current_page = ((bl485_fill_page_t *) ctx.rxbuf)->page;
+			}	
+			/* fallthrough if rv == 2 */
+
+			case ha_bl485_crc_page:
+				bl485_tx_crc16 (&ctx);
+			break;
+			case ha_bl485_commit_page:
+				boot_program_page (current_page, pdata);
+				bl485_tx_error (&ctx, 0x00);
+			break;
+			#if 0
 			{
 				bl485_fill_page_t *fp = ctx.rxbuf;
 				uint16_t local_crc = 0xffff;
@@ -196,11 +262,13 @@ int main (void)
 				{
 					bl485_tx_error (&ctx, 0xEC);
 					break;
+				} else
+				{
+					//boot_program_page (fp->page, fp->data);
+					bl485_tx_error (&ctx, 0x00);
 				}
-
-				boot_program_page (fp->page, fp->data);
-				bl485_tx_error (&ctx, 0x00);
 			}
+			#endif
 			break;
 			default:
 			break;

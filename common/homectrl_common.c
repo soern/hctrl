@@ -134,6 +134,9 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	{
 		_homectrl_align_rxbuf(ctx);
 		ctx->expect_len = 0;
+	#ifdef HOMECTRL_ON_MCU
+		PORTB ^= _BV(PB5); 
+	#endif
 		return HCTRL_RX_DATA_NONE;
 	}
 	
@@ -157,7 +160,7 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 			cli();
 			wdt_disable();
 			wdt_reset();
-			wdt_enable(WDTO_8S);
+			wdt_enable(WDTO_15MS);
 			while(23) asm volatile ("nop");
 		}
 		break;
@@ -219,7 +222,10 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 		
 		case ha_bl485_error:		return sizeof(bl485_error_t);
 		
+		case ha_bl485_crc_page:		return sizeof(bl485_crc_page_t);
+		
 		case ha_bl485_init:
+		case ha_bl485_commit_page:
 		case ha_bl485_boot:		return sizeof(homectrl_hdr_t);
 
 		default:
@@ -299,11 +305,11 @@ void homectrl_tx_packet (uint8_t *data, uint8_t len)
 	
 	PORTC |= _BV(PC3);
 	//_delay_us(500);
-	_delay_ms(3);
+	_delay_ms(5);
 	for (i=0; i<len; i++)
 		uart_putc (data[i]);
 	
-	_delay_ms(5); /* XXX this is crude. it should be disabled after the transmission actually ends */
+	_delay_ms(8); /* XXX this is crude. it should be disabled after the transmission actually ends */
 	PORTC &= ~(_BV(PC3));
 #endif
 }

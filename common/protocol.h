@@ -36,6 +36,8 @@ typedef enum __attribute__ ((__packed__))
 	ha_bl485_boot            = 0xB7, /* boot fw */
 	ha_bl485_error           = 0xBE, /* error or status return */
 	ha_bl485_fill_page       = 0xBF, /* fill page */
+	ha_bl485_crc_page        = 0xBC, /* crc16 page buffer */
+	ha_bl485_commit_page     = 0xB0, /* write page */
 } homectrl_type_e;
 
 typedef struct
@@ -109,8 +111,9 @@ typedef struct
 {
 	homectrl_hdr_t hdr;
 	uint16_t page;
-	uint16_t crc16;
-	uint8_t data[16];
+	//uint16_t crc16;
+	uint8_t offset;
+	uint8_t data[8];
 } bl485_fill_page_t;
 
 
@@ -119,6 +122,12 @@ typedef struct
 	homectrl_hdr_t hdr;
 	uint8_t errornum;
 } bl485_error_t;
+
+typedef struct
+{
+	homectrl_hdr_t hdr;
+	uint16_t crc16;
+} bl485_crc_page_t;
 
 
 /* biggest possible rx buffer */

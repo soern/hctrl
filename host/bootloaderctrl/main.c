@@ -35,8 +35,10 @@ typedef struct
 	int serial_fd;
 	uint32_t page_num;
 	uint32_t page_size;
+	uint32_t page_offset;
 	bl_host_state_e mystate;
 	homectrl_ctx_t *ctx;
+	uint16_t expect_crc16;
 } bl_host_ctx_t;
 
 void hctrl_dump_pkt (uint8_t *buf, size_t len);
@@ -111,9 +113,51 @@ uint16_t _bl_crc16 (uint16_t crc, uint8_t a)
 	return crc;
 }
 
+void bl_tx_packet (bl_host_ctx_t *hc, uint8_t *txdata, size_t len)
+{
+	int i = 0;
+	do
+	{
+		i += write (hc->serial_fd, txdata + i, len-i);
+	} while (i<len);
+	hctrl_dump_pkt (txdata, len);
+}
+
+void bl_request_crc (bl_host_ctx_t *hc)
+{
+	bl485_crc_page_t pkt;
+
+	pkt.crc16 = hc->expect_crc16;
+	homectrl_finalize_packet (hc->ctx, (homectrl_hdr_t *) &pkt, ha_bl485_crc_page);
+	bl_tx_packet (hc, (uint8_t *) &pkt, sizeof(pkt));
+}
+
+
+void bl_reset_target (bl_host_ctx_t *hc)
+{
+	homectrl_pkt_ctrl_rst_t pkt_rst;
+
+	homectrl_gen_reset (hc->ctx, (uint8_t *) &pkt_rst, hc->ctx->my_addr);
+	bl_tx_packet (hc, (uint8_t *) &pkt_rst, sizeof(pkt_rst));
+}
+
+void bl_commit_page (bl_host_ctx_t *hc)
+{
+	homectrl_hdr_t pkt;
+	homectrl_finalize_packet (hc->ctx, &pkt, ha_bl485_commit_page);
+	bl_tx_packet (hc, (uint8_t *) &pkt, sizeof(pkt));
+}
+
+void bl_boot_app (bl_host_ctx_t *hc)
+{
+	homectrl_hdr_t pkt;
+	homectrl_finalize_packet (hc->ctx, &pkt, ha_bl485_boot);
+	bl_tx_packet (hc, (uint8_t *) &pkt, sizeof(pkt));
+}
+
 void bl_push_page (bl_host_ctx_t *hc)
 {
-	size_t offset = hc->page_size * hc->page_num;
+	size_t f_offset = hc->page_size * hc->page_num;
 	size_t bytes_pending = 0;
 	size_t bytes_remaining= 0;
 	int i;
@@ -121,41 +165,40 @@ void bl_push_page (bl_host_ctx_t *hc)
 	const size_t max_tx_bytes = MIN(sizeof(fpcmd.data), hc->page_size);
 
 	memset (fpcmd.data, 0xff, sizeof(fpcmd.data));
-	dbg ("pushing page %i", hc->page_num);
+	dbg ("--- pushing page %i -----", hc->page_num);
 
-	if (offset >= hc->file_size)
+	if (f_offset >= hc->file_size)
 	{
 		hc->mystate = state_done;
 		return;
 	}
 	//assert (sizeof(fpcmd.data) >= hc->page_size);
 
-	bytes_remaining = hc->file_size - offset;
-	if (bytes_remaining > max_tx_bytes)
-		bytes_remaining = max_tx_bytes;
-
-	memcpy (fpcmd.data, hc->file_buf, bytes_remaining);
-	
-	fpcmd.crc16 = 0xFFFF;
-	for (i=0; i<sizeof(fpcmd.data); i++)
+	hc->expect_crc16 = 0xffff;
+	for (i=0; i<hc->page_size; i++)
 	{
-		fpcmd.crc16 = _bl_crc16 (fpcmd.crc16, fpcmd.data[i]);
+		hc->expect_crc16 = _bl_crc16 (hc->expect_crc16, hc->file_buf[f_offset + i]);
+	}
+
+	for (hc->page_offset = 0; hc->page_offset < hc->page_size; hc->page_offset += sizeof(fpcmd.data))
+	{
+		usleep (15000);
+		bytes_remaining = hc->file_size - f_offset;
+		if (bytes_remaining > max_tx_bytes)
+			bytes_remaining = max_tx_bytes;
+		
+		memcpy (fpcmd.data, hc->file_buf + f_offset + hc->page_offset, bytes_remaining);
+
+		fpcmd.page = hc->page_num;
+		fpcmd.offset = hc->page_offset;
+
+		homectrl_finalize_packet (hc->ctx, (homectrl_hdr_t *) &fpcmd, ha_bl485_fill_page);
+		
+		assert (fpcmd.hdr.crc == homectrl_crc_packet ((uint8_t *) &fpcmd, sizeof(fpcmd)));
+		
+		bl_tx_packet (hc, (uint8_t *) &fpcmd, sizeof(fpcmd));
 	}
 	
-	fpcmd.page = hc->page_num;
-
-// XXX target thinks we have a wrong crc??
-	homectrl_finalize_packet (hc->ctx, (homectrl_hdr_t *) &fpcmd, ha_bl485_fill_page);
-	
-	assert (fpcmd.hdr.crc == homectrl_crc_packet ((uint8_t *) &fpcmd, sizeof(fpcmd)));
-	
-	i=0;
-	do
-	{
-		i += write (hc->serial_fd, (&fpcmd) + i, sizeof(fpcmd)-i);
-		dbg("wrote %i bytes", i);
-	} while (i<sizeof(fpcmd));
-	hctrl_dump_pkt ((uint8_t *) &fpcmd, sizeof(fpcmd));
 }
 
 void hctrl_dump_pkt (uint8_t *buf, size_t len)
@@ -277,9 +320,10 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			}
 			bytes_processed = sizeof(homectrl_pkt_devinfo_t);
 
-			usleep (150000);
+			usleep (250000);
 
 			bl_push_page (hc);
+			//bl_request_crc (hc);
 		}
 		break;
 
@@ -293,7 +337,16 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 				case 0:
 					dbg("received E_NONE response.");
 					hc->page_num++;
-					bl_push_page (hc);
+					if (hc->page_num * hc->page_size >= hc->file_size)
+					{
+						printf ("all done!\n");
+						usleep (15000);
+						bl_boot_app (hc);
+						usleep (15000);
+					} else
+					{
+						bl_push_page (hc);
+					}
 				break;
 				case 0xEC:
 					/* CRC error */
@@ -305,6 +358,23 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 					break;
 			}
 			bytes_processed = sizeof(bl485_error_t);
+		}
+		break;
+
+		case ha_bl485_crc_page:
+		{
+			bl485_crc_page_t *pkt = (bl485_crc_page_t *) buf;
+			dbg("received crc: %04x", pkt->crc16);
+			if (pkt->crc16 == hc->expect_crc16)
+			{
+				dbg("CRC OK");
+				usleep(15000);
+				bl_commit_page (hc);
+			} else
+			{
+				dbg("CRC WRONG - expected %04x, received %04x", hc->expect_crc16, pkt->crc16);
+			}
+			bytes_processed = sizeof(bl485_crc_page_t);
 		}
 		break;
 
@@ -403,10 +473,10 @@ int main (int ac, char *av[])
 	hc.page_num = 0;
 
 	/* serial init foo */
-	strcpy (portname, "/dev/ttyUSB0");
+	strcpy (portname, "/dev/ttyUSB1");
 	if (ac == 4)
 	{
-		strncpy (portname, av[1], strlen(av[1]));
+		strncpy (portname, av[3], strlen(av[1]));
 	}
 	printf("using device %s\n", portname);
 
@@ -420,17 +490,8 @@ int main (int ac, char *av[])
 	
 	set_interface_attribs (fd_serial, B57600, 0);  // set speed to 115,200 bps, 8n1 (no parity)
 	hc.serial_fd = fd_serial;
-	//set_interface_attribs (fd_serial, B19200, 0);  // set speed to 115,200 bps, 8n1 (no parity)
-	//set_blocking (fd_serial, 0);                // set no blocking
-/*	
-	getrandom (pkt.data, sizeof(pkt.data), 0);
-	homectrl_finalize_packet (&ctx, &pkt.hdr, ha_type_dbg_echo_rq);
-	hctrl_dump_pkt ((uint8_t *) &pkt, sizeof(pkt));
-*/
-	homectrl_gen_reset (&ctx, (uint8_t *) &pkt_rst, target_addr);
-	hctrl_dump_pkt ((uint8_t *) &pkt_rst, sizeof(pkt_rst));
-	write (fd_serial, &pkt_rst, sizeof(pkt_rst));
 
+	bl_reset_target (&hc);
 	usleep ((3 + 25) * 200 * sizeof(pkt));             // sleep enough to transmit the 7 plus
 	// receive 25:  approx 100 uS per char transmit
 
@@ -449,6 +510,8 @@ int main (int ac, char *av[])
 				dbg ("dropped %i bytes due to parse_packet error %i", n, rv);
 				break;
 			}
+			if (hc.page_num * hc.page_size >= hc.file_size)
+				return 0;
 			bpos += rv;
 			n -= rv;
 		}
