@@ -28,7 +28,7 @@
 
 #pragma once
 
-#define HOMECTRL_RXBUF_LEN 150
+#define HOMECTRL_RXBUF_LEN 130
 #define HOMECTRL_EEP_ADDR 0x00
 
 #define HCTRL_RX_DATA_READY 1

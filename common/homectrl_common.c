@@ -188,7 +188,7 @@ void homectrl_tx_devinfo (homectrl_ctx_t *ctx, uint8_t bl_mode,
 	pkt.uptime_m = uptime_m;
 	pkt.uptime_h = uptime_h;
 	
-	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_type_devinfo);
+	homectrl_finalize_packet (ctx, &pkt.hdr, ha_type_devinfo);
 	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(homectrl_pkt_devinfo_t));
 #endif
 }
@@ -198,6 +198,7 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) pkt;
 	switch (in_type)
 	{
+	#ifndef IS_BOOTLOADER
 		case ha_type_dbg:
 		case ha_type_dbg_str:
 		{
@@ -214,6 +215,7 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 		case ha_type_dbg_echo_reply:
 		case ha_type_dbg_echo_rq:	return sizeof(homectrl_pkt_dbg_echo_t);
 		
+	#endif
 		case ha_type_ctrl_rst:		return sizeof(homectrl_pkt_ctrl_rst_t);
 		
 		case ha_type_devinfo:		return sizeof(homectrl_pkt_devinfo_t);
@@ -275,9 +277,12 @@ void homectrl_finalize_packet (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr, homectr
 	if (p_len == 0)
 	{
 		/* unknown packet -- should not happen... */
+		hdr->crc = 0xEE;
 		return;
 	}
-
+#if HOMECTRL_ON_MCU
+	hdr->id = eeprom_read_byte (HOMECTRL_EEP_ADDR);
+#endif
 	hdr->crc = homectrl_crc_packet ((uint8_t *) hdr, p_len);
 }
 
@@ -286,7 +291,7 @@ void homectrl_echo_packet (homectrl_ctx_t *ctx)
 {
 	homectrl_pkt_dbg_echo_t *pkt = (homectrl_pkt_dbg_echo_t *) ctx->rxbuf;
 
-	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) pkt, ha_type_dbg_echo_reply);
+	homectrl_finalize_packet (ctx, &pkt->hdr, ha_type_dbg_echo_reply);
 	homectrl_tx_packet ((uint8_t *) pkt, sizeof(homectrl_pkt_dbg_echo_t));
 }
 
@@ -295,7 +300,7 @@ void homectrl_gen_reset (homectrl_ctx_t *ctx, uint8_t *pktbuf, uint8_t target_ad
 	homectrl_pkt_ctrl_rst_t *r = (homectrl_pkt_ctrl_rst_t *) pktbuf;
 
 	r->magic = target_addr ^ HOMECTRL_CTRL_RESET_M0;
-	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) pktbuf, ha_type_ctrl_rst);
+	homectrl_finalize_packet (ctx, &r->hdr, ha_type_ctrl_rst);
 }
 
 void homectrl_tx_packet (uint8_t *data, uint8_t len)

@@ -42,7 +42,7 @@ void bl485_tx_error (homectrl_ctx_t *ctx, uint8_t ecode)
 	bl485_error_t epk;
 
 	epk.errornum = ecode;
-	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &epk, ha_bl485_error);
+	homectrl_finalize_packet (ctx, &epk.hdr, ha_bl485_error);
 	homectrl_tx_packet ((uint8_t *) &epk, sizeof(epk));
 }
 
@@ -51,9 +51,6 @@ void boot_program_page (uint16_t in_page, uint8_t *buf)
 	uint16_t i;
 	uint8_t sreg;
 	uint32_t page = in_page;
-	#if HOMECTRL_ON_MCU
-		PORTB ^= _BV(PB5); 
-	#endif
 
 	sreg = SREG;
 	cli();
@@ -78,9 +75,6 @@ void boot_program_page (uint16_t in_page, uint8_t *buf)
 
 	// Re-enable interrupts (if they were ever enabled).
 	SREG = sreg;
-	#if HOMECTRL_ON_MCU
-		PORTB ^= _BV(PB5); 
-	#endif
 }
 
 uint8_t bl485_fill_page (bl485_fill_page_t *fp)
@@ -113,7 +107,7 @@ void bl485_tx_crc16 (homectrl_ctx_t *ctx)
 		pkt.crc16 = _crc16_update (pkt.crc16, pdata[i]);
 	}
 
-	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_bl485_crc_page);
+	homectrl_finalize_packet (ctx, (uint8_t *) &pkt, ha_bl485_crc_page);
 	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(pkt));
 }
 
@@ -137,12 +131,6 @@ static void bl485_boot_app ( void )
 
 
 
-void bl485_tick()
-{
-	static uint8_t seen_host = 0;
-
-
-}
 
 int main (void)
 //int __attribute__ ((naked)) main (void)
@@ -229,13 +217,14 @@ int main (void)
 			break;
 			case ha_bl485_fill_page:
 			{
-				uint8_t rv = bl485_fill_page ((bl485_fill_page_t *) ctx.rxbuf);
+				bl485_fill_page_t *fpcmd = (bl485_fill_page_t *) ctx.rxbuf;
+				uint8_t rv = bl485_fill_page (fpcmd);
 				seen_host = 1;
 
 				if (rv != 2)
 					break;
 
-				current_page = ((bl485_fill_page_t *) ctx.rxbuf)->page;
+				current_page = fpcmd->page;
 			}	
 			/* fallthrough if rv == 2 */
 
@@ -245,6 +234,7 @@ int main (void)
 			case ha_bl485_commit_page:
 				boot_program_page (current_page, pdata);
 				bl485_tx_error (&ctx, 0x00);
+				memset (pdata, 0xff, sizeof(pdata));
 			break;
 			#if 0
 			{

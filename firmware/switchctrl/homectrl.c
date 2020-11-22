@@ -72,7 +72,7 @@ void swctrl_swstat_tx (homectrl_ctx_t *ctx)
 		pkt.sw_stat[i] = sw_stat[i];
 	}
 
-	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_type_swstat);
+	homectrl_finalize_packet (ctx, &pkt.hdr, ha_type_swstat);
 	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(homectrl_pkt_swstat_t));
 }
 

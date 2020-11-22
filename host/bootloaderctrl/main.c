@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <assert.h>
@@ -39,6 +40,8 @@ typedef struct
 	bl_host_state_e mystate;
 	homectrl_ctx_t *ctx;
 	uint16_t expect_crc16;
+	struct timeval last_tx;
+	int seen_target;
 } bl_host_ctx_t;
 
 void hctrl_dump_pkt (uint8_t *buf, size_t len);
@@ -105,12 +108,27 @@ uint16_t _bl_crc16 (uint16_t crc, uint8_t a)
 	crc ^= a;
 	for (i = 0; i < 8; ++i)
 	{
-		if (crc & 1)
-			crc = (crc >> 1) ^ 0xA001;
+		if (crc & (uint16_t) 0x0001)
+			crc = (crc >> 1) ^ (uint16_t) 0xA001;
 		else
 			crc = (crc >> 1);
 	}
 	return crc;
+}
+
+int bl_check_timeout (bl_host_ctx_t *hc)
+{
+	struct timeval c;
+
+	gettimeofday (&c, NULL);
+	
+	if (c.tv_sec > hc->last_tx.tv_sec+2)
+	{
+		dbg("timeout.");
+		return 1;
+	}
+
+	return 0;
 }
 
 void bl_tx_packet (bl_host_ctx_t *hc, uint8_t *txdata, size_t len)
@@ -119,8 +137,10 @@ void bl_tx_packet (bl_host_ctx_t *hc, uint8_t *txdata, size_t len)
 	do
 	{
 		i += write (hc->serial_fd, txdata + i, len-i);
+
 	} while (i<len);
 	hctrl_dump_pkt (txdata, len);
+	gettimeofday (&hc->last_tx, NULL);
 }
 
 void bl_request_crc (bl_host_ctx_t *hc)
@@ -164,7 +184,7 @@ void bl_push_page (bl_host_ctx_t *hc)
 	bl485_fill_page_t fpcmd;
 	const size_t max_tx_bytes = MIN(sizeof(fpcmd.data), hc->page_size);
 
-	memset (fpcmd.data, 0xff, sizeof(fpcmd.data));
+	memset (fpcmd.data, 0x0d, sizeof(fpcmd.data));
 	dbg ("--- pushing page %i -----", hc->page_num);
 
 	if (f_offset >= hc->file_size)
@@ -172,7 +192,6 @@ void bl_push_page (bl_host_ctx_t *hc)
 		hc->mystate = state_done;
 		return;
 	}
-	//assert (sizeof(fpcmd.data) >= hc->page_size);
 
 	hc->expect_crc16 = 0xffff;
 	for (i=0; i<hc->page_size; i++)
@@ -182,7 +201,7 @@ void bl_push_page (bl_host_ctx_t *hc)
 
 	for (hc->page_offset = 0; hc->page_offset < hc->page_size; hc->page_offset += sizeof(fpcmd.data))
 	{
-		usleep (15000);
+		usleep (5000);
 		bytes_remaining = hc->file_size - f_offset;
 		if (bytes_remaining > max_tx_bytes)
 			bytes_remaining = max_tx_bytes;
@@ -192,12 +211,14 @@ void bl_push_page (bl_host_ctx_t *hc)
 		fpcmd.page = hc->page_num;
 		fpcmd.offset = hc->page_offset;
 
-		homectrl_finalize_packet (hc->ctx, (homectrl_hdr_t *) &fpcmd, ha_bl485_fill_page);
+		homectrl_finalize_packet (hc->ctx, &fpcmd.hdr, ha_bl485_fill_page);
 		
 		assert (fpcmd.hdr.crc == homectrl_crc_packet ((uint8_t *) &fpcmd, sizeof(fpcmd)));
 		
 		bl_tx_packet (hc, (uint8_t *) &fpcmd, sizeof(fpcmd));
+		usleep (5000);
 	}
+	usleep (55000);
 	
 }
 
@@ -219,6 +240,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 {
 	int bytes_processed = -1;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) buf;
+	static int e_count = 0;
 
 	if (len < sizeof(homectrl_hdr_t))
 	{
@@ -293,12 +315,16 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			uint8_t crc;
 			homectrl_pkt_devinfo_t *di = (homectrl_pkt_devinfo_t *) buf;
 
+
 			if (len < sizeof(homectrl_pkt_devinfo_t))
 			{
 				dbg ("received to short devinfo packet. rxlen = %i, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
 				hctrl_dump_pkt (buf, len);
 				return - __LINE__;
 			}
+			
+			if (di->hdr.id == hc->ctx->my_addr && di->mode == 1)
+				hc->seen_target = 1;
 
 
 
@@ -345,6 +371,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 						usleep (15000);
 					} else
 					{
+						usleep (55000);
 						bl_push_page (hc);
 					}
 				break;
@@ -368,11 +395,16 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			if (pkt->crc16 == hc->expect_crc16)
 			{
 				dbg("CRC OK");
-				usleep(15000);
+				usleep(105000);
 				bl_commit_page (hc);
+				usleep(555000);
+				e_count = 0;
 			} else
 			{
+				e_count++;
 				dbg("CRC WRONG - expected %04x, received %04x", hc->expect_crc16, pkt->crc16);
+				usleep(555000);
+				bl_push_page (hc);
 			}
 			bytes_processed = sizeof(bl485_crc_page_t);
 		}
@@ -431,6 +463,7 @@ int main (int ac, char *av[])
 	bl_host_ctx_t hc;
 	
 	homectrl_init (&ctx);
+
 	
 	/* args */
 	if (ac < 3)
@@ -471,12 +504,13 @@ int main (int ac, char *av[])
 	hc.file_size = s.st_size;
 	hc.page_size = 128; // XXX static
 	hc.page_num = 0;
+	hc.seen_target = 0;
 
 	/* serial init foo */
 	strcpy (portname, "/dev/ttyUSB1");
 	if (ac == 4)
 	{
-		strncpy (portname, av[3], strlen(av[1]));
+		strncpy (portname, av[3], strlen(av[3]));
 	}
 	printf("using device %s\n", portname);
 
@@ -514,6 +548,17 @@ int main (int ac, char *av[])
 				return 0;
 			bpos += rv;
 			n -= rv;
+		}
+
+		if (bl_check_timeout(&hc) && hc.seen_target)
+		{
+			bl_push_page(&hc);
+		}
+
+		if (bl_check_timeout(&hc) && !hc.seen_target)
+		{
+			dbg ("resetting target");
+			bl_reset_target (&hc);
 		}
 
 	}

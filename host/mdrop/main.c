@@ -17,6 +17,14 @@
 /* debug output */
 int _dbg_file = 2;
 
+typedef struct
+{
+	uint8_t sw_group;
+	uint8_t sw_id;
+	uint8_t event;
+	uint8_t serial;
+} swctrl_state_t;
+
 int set_interface_attribs (int fd, int speed, int parity)
 {
 	struct termios tty;
@@ -97,16 +105,25 @@ void mqtt_treport_tx (struct mosquitto *mqt, homectrl_pkt_temp_t *pkt)
 void mqtt_swctrl_tx (struct mosquitto *mqt, homectrl_pkt_swstat_t *pkt)
 {
 	int i;
-	static uint8_t last_sw_group = 0;
-	static uint8_t last_sw_id = 0;
-	static uint8_t last_event = 0xff;
+	static swctrl_state_t ls[256];
+	static int init_done = 0;
+
 	int sw_idx = 0;
 	uint8_t sw_group = 0;
 	uint8_t sw_id = 0;
 	uint8_t event = 255;
+	uint8_t serial = pkt->ser;
 
 	char mqtt_topic[256];
 	char mqtt_state[256];
+
+	memset (mqtt_state, '\0', sizeof(mqtt_state));
+	memset (mqtt_topic, '\0', sizeof(mqtt_topic));
+	if (!init_done)
+	{
+		memset (ls, 0x00, sizeof(ls));
+		init_done = 1;
+	}
 
 	for (i=0; i<sizeof(pkt->sw_stat); i++)
 	{
@@ -117,8 +134,8 @@ void mqtt_swctrl_tx (struct mosquitto *mqt, homectrl_pkt_swstat_t *pkt)
 	if (i == sizeof(pkt->sw_stat))
 	{
 		strcpy (mqtt_state, "release");
-		sw_group = last_sw_group;
-		sw_id = last_sw_id;
+		sw_group = ls[pkt->hdr.id].sw_group;
+		sw_id = ls[pkt->hdr.id].sw_id;
 		event = 0;
 	} else
 	{
@@ -158,20 +175,24 @@ void mqtt_swctrl_tx (struct mosquitto *mqt, homectrl_pkt_swstat_t *pkt)
 			break;
 		}
 		strcpy (mqtt_state, "press");
-		event = 0;
+		event = 1;
 
 	}
 	
 	/* only transmit on change */ 
-	if (last_event != event || last_sw_id != sw_id || last_sw_group != sw_idx)
+//	if (ls[pkt->hdr.id].event != event
+//		|| ls[pkt->hdr.id].sw_id != sw_id 
+//		|| ls[pkt->hdr.id].sw_group != sw_idx)
+	if (ls[pkt->hdr.id].serial != serial)
 	{
 		snprintf (mqtt_topic, sizeof(mqtt_topic), "rs485/%02x/sw/%u/%u", pkt->hdr.id, sw_group, sw_id);
 		mosquitto_publish(mqt, NULL, mqtt_topic, strlen(mqtt_state), mqtt_state, 0, true);
+		dbg ("sending mqtt msg: %s = %s", mqtt_topic, mqtt_state);
 	}
-	last_sw_id = sw_id;
-	last_sw_group = sw_idx;
-	last_event = event;
-	//dbg ("sending mqtt msg: %s = %s", mqtt_topic, mqtt_state);
+	ls[pkt->hdr.id].sw_id = sw_id;
+	ls[pkt->hdr.id].sw_group = sw_idx;
+	ls[pkt->hdr.id].event = event;
+	ls[pkt->hdr.id].serial = serial;
 }
 
 // return: total number of parsed bytes, <0 on error
@@ -193,6 +214,13 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 {
 	int bytes_processed = -1;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) buf;
+	uint8_t expect_len = 0;
+	uint8_t expect_crc = 0;
+	int crc_correct = 0;
+
+	const char crc_wrong[] = "\033[31mFAIL\033[39m";
+	const char crc_ok[] = "\033[32m ok \033[39m";
+	const char *crc_s = crc_wrong;
 
 	if (len < sizeof(homectrl_hdr_t))
 	{
@@ -205,6 +233,22 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 		dbg ("invalid preamble.\n");
 		return 1; 
 	}
+	
+	expect_len = homectrl_pktlen (hdr->type, buf);
+	if (expect_len != 0 && expect_len <= len)
+	{
+		expect_crc = homectrl_crc_packet (buf, expect_len);
+
+		if (expect_crc == hdr->crc)
+		{
+			crc_correct = 1;
+			crc_s = crc_ok;
+		} else
+		{
+			dbg ("CRC mismatch: expected %02x, got %02x", expect_crc, hdr->crc);
+		}
+	}
+
 	switch (hdr->type)
 	{
 		case ha_type_dbg_str:
@@ -238,7 +282,6 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 
 		case ha_type_devinfo:
 		{
-			uint8_t crc;
 			homectrl_pkt_devinfo_t *di = (homectrl_pkt_devinfo_t *) buf;
 
 			if (len < sizeof(homectrl_pkt_devinfo_t))
@@ -250,7 +293,7 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 
 
 
-			dbg ("devinfo packet: src %02x, mode %s, version %u.%u, uptime %u hr %um %us, chk: %02x",
+			dbg ("devinfo packet: src %02x, mode %s, version %u.%u, uptime %u hr %um %us, chk: %02x [%s]",
 				di->hdr.id,
 				(di->mode == 1) ? "bootloader": "normal",
 				di->ver_major,
@@ -258,14 +301,9 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 				di->uptime_h,
 				di->uptime_m,
 				di->uptime_s,
-				di->hdr.crc);
+				di->hdr.crc,
+				crc_s);
 			
-			crc = homectrl_crc_packet ((uint8_t *) di, sizeof(homectrl_pkt_devinfo_t));
-			if (crc != di->hdr.crc)
-			{
-				dbg ("wrong crc! expected %02x, got %02x", crc, di->hdr.crc);
-
-			}
 			bytes_processed = sizeof(homectrl_pkt_devinfo_t);
 		}
 		break;
@@ -283,20 +321,14 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 
 
 
-			dbg ("swstat packet: src %02x, serial %02x, data %02x %02x %02x %02x, chk: %02x",
-				st->hdr.id, st->ser, st->sw_stat[3], st->sw_stat[2], st->sw_stat[1], st->sw_stat[0], st->hdr.crc);
-			
-			// XXX expected CRC is always 0x41 -- wtf?
-			// XXX XXX XXX
 			crc = homectrl_crc_packet ((uint8_t *) st, sizeof(homectrl_pkt_swstat_t));
-			if (crc != st->hdr.crc)
-			{
-				dbg ("wrong crc! expected %02x, got %02x, %zu", crc, st->hdr.crc, sizeof(homectrl_pkt_swstat_t));
-
-			}
-			bytes_processed = sizeof(homectrl_pkt_swstat_t);
-
+			
+			dbg ("swstat packet: src %02x, serial %02x, data %02x %02x %02x %02x, chk: %02x [%s]",
+				st->hdr.id, st->ser, st->sw_stat[3], st->sw_stat[2], st->sw_stat[1], st->sw_stat[0], st->hdr.crc,
+				crc_s);
+			
 			mqtt_swctrl_tx (mqt, st);
+			bytes_processed = sizeof(homectrl_pkt_swstat_t);
 		}
 		break;
 
@@ -341,6 +373,26 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 		}
 		break;
 
+		case ha_bl485_commit_page:
+		case ha_bl485_init:
+		case ha_bl485_boot:
+		case ha_bl485_error:
+		case ha_bl485_fill_page:
+		case ha_bl485_crc_page:
+		{
+			char data_str[1024];
+			int i, k=sizeof(homectrl_hdr_t);
+			memset (data_str, '\0', sizeof(data_str));
+
+			for (i=0; i<sizeof(data_str)-1 && k<len; i+=3)
+			{
+				snprintf (&data_str[i], 4, "%02x ", buf[k++]);
+			}
+			dbg ("bl485 packet, type = %02x, crc %s, data = %s", hdr->type, crc_s, data_str);
+			bytes_processed = expect_len;
+		}
+		break;
+
 		default: /* unknown packet, collision, etc. Try to walk forward to the next (likely) preamble */
 		{
 			char s[1024];
@@ -355,7 +407,10 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 					break;
 				}
 				snprintf (&s[i], 4, "%02x ", buf[k]);
+				
 			}
+			
+			
 
 			dbg ("received unknown packet, totallen %i, proclen %i: %s", len, k+1, s);
 			bytes_processed = 1; /* forward-iterate parent caller by 1 byte, let them attempt another time... */
