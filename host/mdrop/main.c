@@ -365,8 +365,8 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 				dbg ("treport id = %02x, #%u (%04x) %3.4f", hdr->id, i, hp->data[i], (hp->data[i] * 0.1f));
 			}
 			#endif
-
-			mqtt_treport_tx (mqt, hp);
+			if (expect_crc == hdr->crc)
+				mqtt_treport_tx (mqt, hp);
 
 			bytes_processed = sizeof(homectrl_pkt_temp_t);
 

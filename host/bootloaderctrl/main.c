@@ -25,7 +25,9 @@
 int _dbg_file = 2;
 typedef enum {
 	state_wait_for_target,
-	state_wait_for_response,
+	state_expect_crc,
+	state_expect_e_none,
+	state_flash_page,
 	state_done
 } bl_host_state_e;
 
@@ -166,6 +168,8 @@ void bl_commit_page (bl_host_ctx_t *hc)
 	homectrl_hdr_t pkt;
 	homectrl_finalize_packet (hc->ctx, &pkt, ha_bl485_commit_page);
 	bl_tx_packet (hc, (uint8_t *) &pkt, sizeof(pkt));
+	hc->mystate = state_expect_e_none;
+	dbg("sending commit packet...");
 }
 
 void bl_boot_app (bl_host_ctx_t *hc)
@@ -186,6 +190,7 @@ void bl_push_page (bl_host_ctx_t *hc)
 
 	memset (fpcmd.data, 0x0d, sizeof(fpcmd.data));
 	dbg ("--- pushing page %i -----", hc->page_num);
+	hc->mystate = state_flash_page;
 
 	if (f_offset >= hc->file_size)
 	{
@@ -206,7 +211,9 @@ void bl_push_page (bl_host_ctx_t *hc)
 		if (bytes_remaining > max_tx_bytes)
 			bytes_remaining = max_tx_bytes;
 		
-		memcpy (fpcmd.data, hc->file_buf + f_offset + hc->page_offset, bytes_remaining);
+		memset (fpcmd.data, 0xff, sizeof(fpcmd.data));
+		if (bytes_remaining > 0)
+			memcpy (fpcmd.data, hc->file_buf + f_offset + hc->page_offset, bytes_remaining);
 
 		fpcmd.page = hc->page_num;
 		fpcmd.offset = hc->page_offset;
@@ -218,6 +225,7 @@ void bl_push_page (bl_host_ctx_t *hc)
 		bl_tx_packet (hc, (uint8_t *) &fpcmd, sizeof(fpcmd));
 		usleep (5000);
 	}
+	hc->mystate = state_expect_crc;
 	usleep (55000);
 	
 }
@@ -361,6 +369,11 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			switch (pkt->errornum)
 			{
 				case 0:
+					if (hc->mystate != state_expect_e_none)
+					{
+						dbg("received unexpected E_NONE! expect state = %0x", hc->mystate);
+						break;
+					}
 					dbg("received E_NONE response.");
 					hc->page_num++;
 					if (hc->page_num * hc->page_size >= hc->file_size)
@@ -457,10 +470,12 @@ int main (int ac, char *av[])
 	uint8_t i;
 	uint8_t target_addr = 0;
 	uint8_t *fbuf;
+	size_t buf_alloc_sz;
 	homectrl_pkt_dbg_echo_t pkt;
 	homectrl_pkt_ctrl_rst_t pkt_rst;
 	homectrl_ctx_t ctx;
 	bl_host_ctx_t hc;
+	uint8_t *tmpbuf;
 	
 	homectrl_init (&ctx);
 
@@ -498,13 +513,20 @@ int main (int ac, char *av[])
 		return - __LINE__;
 	}
 
-	hc.file_buf = mmap (NULL, s.st_size, PROT_READ, MAP_PRIVATE, fd_file, 0);
-	assert (hc.file_buf != NULL);
-
 	hc.file_size = s.st_size;
 	hc.page_size = 128; // XXX static
 	hc.page_num = 0;
 	hc.seen_target = 0;
+
+	buf_alloc_sz = hc.page_size * ((s.st_size / hc.page_size) + ((s.st_size % hc.page_size > 0) ? 1 : 0));
+
+	tmpbuf = mmap (NULL, s.st_size, PROT_READ, MAP_PRIVATE, fd_file, 0);
+	hc.file_buf = malloc (buf_alloc_sz);
+	assert (hc.file_buf != NULL);
+	assert (tmpbuf != NULL);
+	memset (hc.file_buf, 0xff, buf_alloc_sz);
+	memcpy (hc.file_buf, tmpbuf, s.st_size);
+
 
 	/* serial init foo */
 	strcpy (portname, "/dev/ttyUSB1");
@@ -552,7 +574,18 @@ int main (int ac, char *av[])
 
 		if (bl_check_timeout(&hc) && hc.seen_target)
 		{
-			bl_push_page(&hc);
+			switch (hc.mystate)
+			{
+				case state_expect_crc:
+					bl_request_crc(&hc);
+				break;
+				case state_expect_e_none:
+					bl_commit_page(&hc);
+				break;
+
+				default:
+					bl_push_page(&hc);
+			}
 		}
 
 		if (bl_check_timeout(&hc) && !hc.seen_target)
