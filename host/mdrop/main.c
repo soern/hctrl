@@ -326,8 +326,11 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 			dbg ("swstat packet: src %02x, serial %02x, data %02x %02x %02x %02x, chk: %02x [%s]",
 				st->hdr.id, st->ser, st->sw_stat[3], st->sw_stat[2], st->sw_stat[1], st->sw_stat[0], st->hdr.crc,
 				crc_s);
-			
-			mqtt_swctrl_tx (mqt, st);
+
+			if (crc_correct)
+			{
+				mqtt_swctrl_tx (mqt, st);
+			}
 			bytes_processed = sizeof(homectrl_pkt_swstat_t);
 		}
 		break;
