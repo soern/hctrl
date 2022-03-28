@@ -20,6 +20,7 @@ MODULES += ../lib/1wire
 #MODULES += lib/uart
 #MODULES += ../lib/AVR-UART-lib # FSCK that lib
 MODULES += ../lib/uart
+MODULES += ../lib/twi
 -include $(patsubst %, %/module.mk, $(MODULES))
 
 

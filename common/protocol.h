@@ -23,6 +23,7 @@ typedef enum __attribute__ ((__packed__))
 {
 	ha_type_swstat           = 0x5a,
 	ha_type_temp             = 0xa5,
+	ha_type_temp_hum         = 0xa6,
 	ha_type_dbg_str          = 0xf6, /* debug string */
 	ha_type_dbg              = 0xfc, /* debug data */
 	ha_type_dbg_echo_rq      = 0xfe, /* echo data request */
@@ -65,6 +66,17 @@ typedef struct
 	uint8_t len;                /* number of sensors */
 	homectrl_temp_data_t data[8]; /* sensor data */
 } homectrl_pkt_temp_t;
+
+/* humidity, pressure, temp */
+typedef uint16_t homectrl_hum_data_t;
+typedef uint16_t homectrl_pres_data_t;
+typedef struct
+{
+	homectrl_hdr_t hdr;
+	homectrl_hum_data_t   hum;
+	homectrl_pres_data_t  pres;
+	homectrl_temp_data_t  temp;
+} homectrl_pkt_hpt_t;
 
 /* debug */
 typedef struct

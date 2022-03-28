@@ -18,6 +18,7 @@
 #include "onewire.h"
 #include "ds18x20.h"
 #include "ow_temp.h"
+#include "twi_master.h"
 
 #define SWITCHMSK (_BV(PD6) | _BV(PD5) | _BV(PD4) | _BV(PD3))
 #define MYUBBR 16
@@ -178,6 +179,9 @@ int main(void)
 
 
 	ow_temp_init();
+
+
+	tw_init (TW_FREQ_100K, true);
 
 	homectrl_tx_devinfo (&ctx, 0, time_get_s(), time_get_m(), time_get_uptime_h());
 
