@@ -78,7 +78,44 @@ typedef struct
 	homectrl_temp_data_t  temp;
 } homectrl_pkt_hpt_t;
 
-/* debug */
+/*** relais ctrl ***/
+
+/* pin association */
+typedef struct rctrl_pin_assoc_s
+{
+	uint8_t set:1;
+	uint8_t port:2;
+	uint8_t pin:3;
+} rctrl_pin_assoc_t;
+
+/* EEPROM config switch status assoc */
+typedef struct rctrl_cfg_sw_assoc_s
+{
+	uint8_t sw_addr;
+	uint8_t sw_stat_bit : 5;
+	uint8_t bit_value : 1;
+	uint8_t enable : 1;
+} rctrl_cfg_sw_assoc_t;
+
+/* Switch status watchlist entry */
+typedef struct rctrl_sw_stat_rx_s
+{
+	uint8_t sw_addr;
+	uint8_t last_ser;
+	uint8_t sw_stat_bit;
+	uint8_t last_state;
+} rctrl_sw_stat_rx_t;
+
+/* Switch configuration command */
+typedef struct
+{
+	homectrl_hdr_t hdr;
+	uint8_t len;
+	rctrl_cfg_sw_assoc_t assoc[4];
+} homectrl_pkt_rctrl_sw_assoc_set_t;
+
+
+/*** debug */
 typedef struct
 {
 	homectrl_hdr_t hdr;
@@ -86,7 +123,7 @@ typedef struct
 	uint8_t data[16];    /* payload data */
 } homectrl_pkt_dbg_t;
 
-/* debug str */
+/*** debug str */
 typedef struct
 {
 	homectrl_hdr_t hdr;
@@ -106,7 +143,7 @@ typedef struct
 	uint8_t data[8];
 } homectrl_pkt_dbg_echo_t;
 
-/* device info */
+/*** device info */
 typedef struct
 {
 	homectrl_hdr_t hdr;
