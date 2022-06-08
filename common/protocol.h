@@ -77,8 +77,31 @@ typedef struct
 	homectrl_pres_data_t  pres;
 	homectrl_temp_data_t  temp;
 } homectrl_pkt_hpt_t;
+/*** relaisctrl: new stuff June 2022 ***/
+/* homectrl_pkt_relaisset_t: command to actuate 2 relais at a time */
+typedef struct
+{
+	homectrl_hdr_t hdr;
+	uint8_t ser;         /* serial num */
+	uint8_t id0:4,       /* IDs of relais to set */
+		id1:4;
+	uint8_t r0_cmd:1,    /* command for relais #0 */
+		r1_cmd:1,    /* command for relais #1 */
+		r0_do_set:1, /* evaluate r0_cmd and set relais */
+		r1_do_set:1; /* evaluate r1_cmd and set relais */
+} homectrl_pkt_relaisset_t;
 
-/*** relais ctrl ***/
+
+/* relais status & absolute setting */
+typedef uint8_t relais_stat_t[4];
+typedef struct
+{
+	homectrl_hdr_t hdr;
+	uint8_t ser;                 /* serial num */
+	relais_stat_t relais_stat;   /* switch status */
+} homectrl_pkt_relaisstat_t;
+
+/*** relais ctrl: REVIEW below additions from Q1/2022 ***/
 
 /* pin association */
 typedef struct rctrl_pin_assoc_s
