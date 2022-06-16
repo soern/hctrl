@@ -212,6 +212,10 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 		break;
 		case ha_type_swstat:		return sizeof(homectrl_pkt_swstat_t);
 		
+		case ha_type_relais_stat:	return sizeof(homectrl_pkt_relaisstat_t);
+		case ha_type_relais_set:	return sizeof(homectrl_pkt_relaisset_t);
+		case ha_type_dim_set:		return sizeof(homectrl_pkt_dimset_t);
+		
 		case ha_type_dbg_echo_reply:
 		case ha_type_dbg_echo_rq:	return sizeof(homectrl_pkt_dbg_echo_t);
 		

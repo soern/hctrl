@@ -31,6 +31,12 @@ ISR(PCINT2_vect)
  *
  */
 
+static void homectrl_rx_handler_local (uint8_t *rxbuf)
+{
+	/* not doing checks on packet len, all done in homectrl_rx_handler() from common */
+	homectrl_hdr_t *hdr = (homectrl_hdr_t *) rxbuf;
+}
+
 
 int main(void)
 {

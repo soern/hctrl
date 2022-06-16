@@ -24,6 +24,11 @@ typedef enum __attribute__ ((__packed__))
 	ha_type_swstat           = 0x5a,
 	ha_type_temp             = 0xa5,
 	ha_type_temp_hum         = 0xa6,
+
+	ha_type_relais_stat      = 0xb5,
+	ha_type_relais_set       = 0xb2,
+	ha_type_dim_set          = 0xbd,
+
 	ha_type_dbg_str          = 0xf6, /* debug string */
 	ha_type_dbg              = 0xfc, /* debug data */
 	ha_type_dbg_echo_rq      = 0xfe, /* echo data request */
@@ -91,14 +96,26 @@ typedef struct
 		r1_do_set:1; /* evaluate r1_cmd and set relais */
 } homectrl_pkt_relaisset_t;
 
+/* homectrl_pkt_dimset_t: command to actuate 2 relais at a time */
+typedef struct
+{
+	homectrl_hdr_t hdr;
+	uint8_t channel;          /* channel (0..3 for HW rev 1) */
+	uint8_t dim_relative:1,   /* relative (1) or absolute (0) dimming */
+		dim_value:7;      /* absolute or relative value (0..100) */
+} homectrl_pkt_dimset_t
+
 
 /* relais status & absolute setting */
 typedef uint8_t relais_stat_t[4];
+typedef uint8_t dim_stat_t[4];
+
 typedef struct
 {
 	homectrl_hdr_t hdr;
 	uint8_t ser;                 /* serial num */
 	relais_stat_t relais_stat;   /* switch status */
+	dim_stat_t dim_stat;         /* dim status */
 } homectrl_pkt_relaisstat_t;
 
 /*** relais ctrl: REVIEW below additions from Q1/2022 ***/

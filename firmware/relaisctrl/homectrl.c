@@ -14,6 +14,9 @@ uint8_t rxbuf[HOMECTRL_RX_BUF_SIZE];
 uint8_t rxbuf_len = 0;
 uint8_t my_addr;
 
+/* rx handler for local functionality (e.g. relaisctrl)  */
+extern void homectrl_rx_handler_local (uint8_t *);
+
 void homectrl_init()
 {
 	uint8_t i;
@@ -227,6 +230,8 @@ void homectrl_rx_handler ()
 		}
 		break;
 		default:
+			/* call implementation-specific rx handler */
+			homectrl_rx_handler_local (rxbuf);
 			_homectrl_align_rxbuf();
 			return; /* try again next call */
 	}
