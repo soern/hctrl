@@ -6,11 +6,14 @@
 #include <util/delay.h>
 
 /* below files have to have correct include path from project */
-#include "../../common/protocol.h"
+//#include "../../common/protocol.h"
+#include "protocol.h"
+
 #include "debug.h"
 #include "time.h"
 
-#pragma once
+#ifndef HOMECTRL_FW_COMMON_H
+#define HOMECTRL_FW_COMMON_H
 
 
 #define HOMECTRL_EEP_ADDR 0x00
@@ -66,3 +69,4 @@ void homectrl_tx_packet (uint8_t *data, uint8_t len);
 
 void homectrl_rx_handler();
 
+#endif /* ifndef HOMECTRL_FW_COMMON_H */

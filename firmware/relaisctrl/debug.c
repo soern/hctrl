@@ -24,7 +24,7 @@ void dbg_print_P (const char *str)
 	PORTC &= ~(_BV(PC3));
 	for (i=0; i<tx_len; i++)
 	{
-		uart0_putc (((char *) &pkt)[i]);
+		uart_putc (((char *) &pkt)[i]);
 	}
 	PORTC |= (_BV(PC3));
 }

@@ -1,10 +1,15 @@
 #include <stdint.h>
 #include <stdlib.h>
+
+#ifndef DEBUG_H
+#define DEBUG_H
+
 #include "uart.h"
 
 #include "protocol.h"
 
 #include "homectrl_fw_common.h"
-#pragma once
 void dbg_print_P (const char *);
+
+#endif /* ifdef DEBUG_H */
 
