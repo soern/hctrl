@@ -7,7 +7,6 @@ SRC += adc.c
 SRC += time.c
 #SRC += debug.c
 SRC += ow_temp.c
-#SRC += homectrl.c
 
 
 # MODULES := extlib/light_ws2812/light_ws2812_AVR/Light_WS2812
@@ -17,9 +16,8 @@ LIBS :=
 
 MODULES := ../../common 
 MODULES += ../lib/1wire
-#MODULES += lib/uart
-#MODULES += ../lib/AVR-UART-lib # FSCK that lib
 MODULES += ../lib/uart
+#MODULES += ../lib/AVR-UART-lib # FSCK that lib
 MODULES += ../lib/twi
 -include $(patsubst %, %/module.mk, $(MODULES))
 

@@ -1,4 +1,6 @@
 PROJECTNAME = relaisctrl
+FW_VER_MINOR := 1
+FW_VER_MAJOR := 1
 
 SRC := main.c 
 SRC += time.c
@@ -8,10 +10,11 @@ SRC += homectrl.c
 
 # MODULES := extlib/light_ws2812/light_ws2812_AVR/Light_WS2812
 
-# $LIBS defined through module makefiles
-MODULES += lib/1wire
-#MODULES += lib/uart
-MODULES += lib/AVR-UART-lib
+# $LIBS defined through module makefiles, but must be initialized (empty) below
+LIBS :=
+MODULES := ../../common 
+MODULES += ../lib/1wire
+MODULES += ../lib/uart
 -include $(patsubst %, %/module.mk, $(MODULES))
 
 
@@ -32,7 +35,8 @@ MCU_CC        ?= avr-gcc
 MCU_AS	      ?= avr-as
 OPTIMIZE      ?= -Os
 WARNINGS      ?= -Wall -Winline
-DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV) -DRX_BUFFER_SIZE=8 -DTX_BUFFER_SIZE=8
+DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV) -DUART_RX_BUFFER_SIZE=16 -DUART_TX_BUFFER_SIZE=32
+DEFS          +=  -DFW_VER_MINOR=$(FW_VER_MINOR) -DFW_VER_MAJOR=$(FW_VER_MAJOR)
 LIBPARAMS     :=  $(addprefix -I,$(LIBS))
 CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS)
 ASFLAGS	      += -mmcu=avr5

@@ -8,7 +8,7 @@
 #include <string.h>
 
 #include "common.h"
-#include "usart.h"
+#include "uart.h"
 #include "time.h"
 #include "homectrl.h"
 
@@ -38,6 +38,15 @@ static void homectrl_rx_handler_local (uint8_t *rxbuf)
 
 	switch (hdr->type)
 	{
+		case ha_type_relais_stat:
+			break;
+
+		case ha_type_relais_set:
+			break;
+
+		case ha_type_dim_set:
+			break;
+
 		default:
 			return;
 	}
@@ -69,7 +78,7 @@ int main(void)
 
 
 	time_init();
-	uart_init(BAUD_CALC(57600));
+	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
 	//uart_init(BAUD_CALC(19200));
 	//uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
 

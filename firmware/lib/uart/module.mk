@@ -1,7 +1,9 @@
 current_dir := $(dir $(lastword $(MAKEFILE_LIST)))
 $(info adding module $(current_dir))
 
-LIBS += $(dir $(lastword $(MAKEFILE_LIST)))
+#uncommented below line on 2022-06-20
+#LIBS += $(dir $(lastword $(MAKEFILE_LIST)))
+LIBS += $(current_dir) 
 SRC += $(current_dir)/uart.c
 
 
