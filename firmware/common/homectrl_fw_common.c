@@ -1,4 +1,4 @@
-#include "homectrl.h"
+#include "homectrl_fw_common.h"
 
 /**** Switch config ***********
  *  --> README <--

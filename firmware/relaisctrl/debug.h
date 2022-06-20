@@ -1,12 +1,10 @@
 #include <stdint.h>
 #include <stdlib.h>
-#include "usart.h"
+#include "uart.h"
 
-#include "../common/protocol.h"
+#include "protocol.h"
 
-#ifndef SWCTRL_DBG_H
-#define SWCTRL_DBG_H
-#include "homectrl.h"
+#include "homectrl_fw_common.h"
+#pragma once
 void dbg_print_P (const char *);
 
-#endif

@@ -7,10 +7,11 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "common.h"
+#include "relaisctrl_common.h"
 #include "uart.h"
 #include "time.h"
-#include "homectrl.h"
+#include "protocol.h"
+#include "homectrl_fw_common.h"
 
 #define SWITCHMSK (_BV(PD6) | _BV(PD5) | _BV(PD4) | _BV(PD3))
 #define MYUBBR 16
