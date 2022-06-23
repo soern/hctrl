@@ -1,4 +1,5 @@
 #include "homectrl_common.h"
+extern void homectrl_rx_handler_local (uint8_t *);
 
 
 
@@ -167,6 +168,8 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 		#endif
 	#endif
 		default:
+			homectrl_rx_handler_local (ctx->rxbuf);
+			_homectrl_align_rxbuf(ctx);
 			return HCTRL_RX_DATA_READY; /* let it be handled by calling function */ 
 	}
 

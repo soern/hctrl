@@ -4,10 +4,11 @@
 #include <avr/eeprom.h>
 #include <avr/wdt.h>
 #include <util/delay.h>
+#include <string.h> /* memset() */
 
 /* below files have to have correct include path from project */
 //#include "../../common/protocol.h"
-#include "protocol.h"
+#include "../common/protocol.h"
 
 #include "debug.h"
 #include "time.h"
@@ -67,6 +68,6 @@ void homectrl_swstat_set (uint8_t in_block, uint8_t in_stat);
 
 void homectrl_tx_packet (uint8_t *data, uint8_t len);
 
-void homectrl_rx_handler();
+void homectrl_rx_handler_DEFUNCT();
 
 #endif /* ifndef HOMECTRL_FW_COMMON_H */

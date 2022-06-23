@@ -19,8 +19,11 @@ MODULES += ../lib/1wire
 MODULES += ../lib/uart
 #MODULES += ../lib/AVR-UART-lib # FSCK that lib
 MODULES += ../lib/twi
+MODULES += ../common
 -include $(patsubst %, %/module.mk, $(MODULES))
 
+# further includes
+INCLUDES := ../../common
 
 OBJ := $(patsubst %.c, %.o, $(filter %.c,$(SRC)))
 #OBJ = main.o # $(PROJECTNAME).o
@@ -42,7 +45,7 @@ WARNINGS      ?= -Wall -Winline
 DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV) -DUART_RX_BUFFER_SIZE=16 -DUART_TX_BUFFER_SIZE=32
 DEFS          +=  -DFW_VER_MINOR=$(FW_VER_MINOR) -DFW_VER_MAJOR=$(FW_VER_MAJOR)
 LIBPARAMS     :=  $(addprefix -I,$(LIBS))
-CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS)
+CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS) -I $(INCLUDES)
 ASFLAGS	      += -mmcu=avr5
 LDFLAGS        = -Wl,-Map,$(OUT).map
 

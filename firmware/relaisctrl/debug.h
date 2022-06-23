@@ -8,7 +8,7 @@
 
 #include "protocol.h"
 
-#include "homectrl_fw_common.h"
+//#include "homectrl_fw_common.h"
 void dbg_print_P (const char *);
 
 #endif /* ifdef DEBUG_H */

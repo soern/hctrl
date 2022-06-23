@@ -11,7 +11,8 @@
 #include "uart.h"
 #include "time.h"
 #include "protocol.h"
-#include "homectrl_fw_common.h"
+//#include "homectrl_fw_common.h"
+#include "homectrl_common.h"
 
 #define SWITCHMSK (_BV(PD6) | _BV(PD5) | _BV(PD4) | _BV(PD3))
 #define MYUBBR 16
@@ -56,7 +57,9 @@ static void homectrl_rx_handler_local (uint8_t *rxbuf)
 
 int main(void)
 {
-	uint8_t rc;
+	homectrl_ctx_t ctx;
+
+	cli();
 	
 	/* outputs */
 	DDRD |= (_BV(PD2) | _BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6) | _BV(PD7));
@@ -83,14 +86,13 @@ int main(void)
 	//uart_init(BAUD_CALC(19200));
 	//uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
 
-	homectrl_init();
+	homectrl_init(&ctx);
 	wdt_enable (WDTO_2S);
-	
 	
 	sei();
 
 
-	dbg_print_P ("hi there!");
+	homectrl_tx_devinfo (&ctx, 0, time_get_s(), time_get_m(), time_get_uptime_h());
 
 
 
@@ -102,8 +104,7 @@ int main(void)
 
 	while(23)
 	{
-		homectrl_tick();
-		homectrl_rx_handler();
+		homectrl_rx_handler(&ctx);
 
 		wdt_reset();
 	}

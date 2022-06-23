@@ -142,7 +142,7 @@ void _homectrl_align_rxbuf()
 	}
 }
 
-void homectrl_rx_handler ()
+void homectrl_rx_handler_DEFUNCT ()
 {
 	static uint8_t init_done = 0;
 	static uint8_t expect_len = 0;
@@ -195,7 +195,7 @@ void homectrl_rx_handler ()
 		switch (hdr->type)
 		{
 			case ha_type_dbg_echo_rq:
-				expect_len = sizeof(ha_type_dbg_echo_rq);
+				expect_len = sizeof(ha_type_dbg_echo_rq_t);
 			break;
 			case ha_type_ctrl_rst:
 				expect_len = sizeof(ha_type_ctrl_rst);
@@ -213,7 +213,7 @@ void homectrl_rx_handler ()
 	{
 		case ha_type_dbg_echo_rq:
 			hdr->type = ha_type_dbg_echo_reply;
-			homectrl_tx_packet (rxbuf, sizeof(homectrl_pkt_dbg_echo));
+			homectrl_tx_packet (rxbuf, sizeof(homectrl_pkt_dbg_echo_t));
 		break;
 		case ha_type_ctrl_rst:
 		{
@@ -324,7 +324,7 @@ uint8_t homectrl_crc_packet (uint8_t *packet_data, uint8_t packet_len)
 	return c;
 }
 
-void homectrl_fill_hdr (homectrl_hdr_t *hdr, homectrl_type_e type)
+void homectrl_fill_hdr_DEFUNCT (homectrl_hdr_t *hdr, homectrl_type_e type)
 {
 
 	hdr->pre = HOMECTRL_PREAMBLE;
