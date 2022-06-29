@@ -2,17 +2,17 @@
                                                     +-----+
                                        +------------| USB |------------+
                                        |            +-----+            |
-                        LED  <--  B5   | [ ]D13/SCK        MISO/D12[ ] |   B4  --> SW select 5
-                                       | [ ]3.3V           MOSI/D11[ ]~|   B3  --> SW select 4
-                                       | [ ]V.ref     ___    SS/D10[ ]~|   B2  --> SW select 3
-                 SW select 6 <--  C0   | [ ]A0       / N \       D9[ ]~|   B1  --> SW select 2
-                 SW select 7 <--  C1   | [ ]A1      /  A  \      D8[ ] |   B0  --> SW select 1
-                      1 Wire <->  C2   | [ ]A2      \  N  /      D7[ ] |   D7  --> SW select 0  
-              RS485 TX / ~RX <->  C3   | [ ]A3       \_0_/       D6[ ]~|   D6  <-- SW in 3, PCINT 22  
-                                  C4   | [ ]A4/SDA               D5[ ]~|   D5  <-- SW in 2, PCINT 21
-                                  C5   | [ ]A5/SCL               D4[ ] |   D4  <-- SW in 1, PCINT 20
-                                       | [ ]A6              INT1/D3[ ]~|   D3  <-- SW in 0, PCINT 19
-                                       | [ ]A7              INT0/D2[ ] |   D2  
+                     PIN N.7 <--  B5   | [ ]D13/SCK        MISO/D12[ ] |   B4  --> PIN N.9
+                                       | [ ]3.3V           MOSI/D11[ ]~|   B3  --> PIN N.8
+                                       | [ ]V.ref     ___    SS/D10[ ]~|   B2  --> PIN N.6
+                 RS485 INVTX <--  C0   | [ ]A0       / N \       D9[ ]~|   B1  --> PIN S.9
+                 1Wire (NC)  <--  C1   | [ ]A1      /  A  \      D8[ ] |   B0  --> PIN S.8
+                 PIN N.5     <--  C2   | [ ]A2      \  N  /      D7[ ] |   D7  --> PIN S.7
+                 PIN N.4     <--  C3   | [ ]A3       \_0_/       D6[ ]~|   D6  --> Dim 3 / PIN S.5
+                 PIN N.3     <--  C4   | [ ]A4/SDA               D5[ ]~|   D5  --> PIN S.6
+                 PIN N.2     <--  C5   | [ ]A5/SCL               D4[ ] |   D4  --> Dim 2 / PIN S.4
+                                       | [ ]A6              INT1/D3[ ]~|   D3  --> Dim 0 / PIN S.2
+                                       | [ ]A7              INT0/D2[ ] |   D2  --> Dim 1 / PIN S.3
                                        | [ ]5V                  GND[ ] |     
                                   C6   | [ ]RST                 RST[ ] |   C6
                                        | [ ]GND   5V MOSI GND   TX1[ ] |   D0
