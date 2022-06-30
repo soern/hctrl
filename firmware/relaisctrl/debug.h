@@ -1,5 +1,8 @@
 #include <stdint.h>
 #include <stdlib.h>
+#include <avr/io.h>
+
+#include "homectrl_common.h"
 
 #ifndef DEBUG_H
 #define DEBUG_H

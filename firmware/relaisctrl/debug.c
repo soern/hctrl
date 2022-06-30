@@ -21,10 +21,10 @@ void dbg_print_P (const char *str)
 	tx_len += i;
 	homectrl_finalize_packet ((homectrl_hdr_t *) &pkt, ha_type_dbg_str);
 	
-	PORTC &= ~(_BV(PC3));
+	PORTC &= ~(_BV(PC0));
 	for (i=0; i<tx_len; i++)
 	{
 		uart_putc (((char *) &pkt)[i]);
 	}
-	PORTC |= (_BV(PC3));
+	PORTC |= (_BV(PC0));
 }

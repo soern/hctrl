@@ -100,9 +100,11 @@ typedef struct
 typedef struct
 {
 	homectrl_hdr_t hdr;
-	uint8_t channel;          /* channel (0..3 for HW rev 1) */
-	uint8_t dim_relative:1,   /* relative (1) or absolute (0) dimming */
-		dim_value:7;      /* absolute or relative value (0..100) */
+	uint8_t id:5;              /* channel (0..3 for HW rev 1) */
+	uint8_t dim_relative:1;     /* dim relative or absolute */
+	uint8_t dim_relative_dir:1; /* 0: positive / add, 1: subtract */
+
+	uint8_t dim_value;    /* absolute or relative value */
 } homectrl_pkt_dimset_t;
 
 

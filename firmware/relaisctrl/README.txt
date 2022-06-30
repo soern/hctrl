@@ -2,7 +2,7 @@
                                                     +-----+
                                        +------------| USB |------------+
                                        |            +-----+            |
-                     PIN N.7 <--  B5   | [ ]D13/SCK        MISO/D12[ ] |   B4  --> PIN N.9
+          PIN N.7 (int. LED) <--  B5   | [ ]D13/SCK        MISO/D12[ ] |   B4  --> PIN N.9
                                        | [ ]3.3V           MOSI/D11[ ]~|   B3  --> PIN N.8
                                        | [ ]V.ref     ___    SS/D10[ ]~|   B2  --> PIN N.6
                  RS485 INVTX <--  C0   | [ ]A0       / N \       D9[ ]~|   B1  --> PIN S.9

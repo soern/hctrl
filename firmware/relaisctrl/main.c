@@ -20,20 +20,165 @@
 #define D0 PORTB &= ~(_BV(PB5))
 #define D1 PORTB |= (_BV(PB5))
 
-static uint8_t select_block = 0;
+#define DIMMER_CHAN_INVALID ((uint8_t) 0xff)
 
-
-
+static relais_stat_t relais_stat;
+static dim_stat_t dim_stat;
+static uint8_t ocr_values[sizeof(dim_stat)];
+static uint8_t ocr_channels[sizeof(dim_stat)];
+static void _dimmer_isr();
+void _dimmer_update_schedule();
+extern void homectrl_rx_handler_local (uint8_t *rxbuf);
 
 ISR(PCINT2_vect)
 {
 }
 
+ISR(TIMER1_COMPA_vect)
+{
+	_dimmer_isr();
+}
+
+ISR(TIMER1_OVF_vect)
+{
+}
+
+
+
 /* @description switches select blocks
  *
  */
 
-static void homectrl_rx_handler_local (uint8_t *rxbuf)
+void _set_relais (uint8_t id, uint8_t new_state)
+{
+	volatile uint8_t *set_port = &PORTB;
+	uint8_t set_msk = 0x00;
+
+	switch (id)
+	{
+		/* 
+		 * enumeration starts from south PIN S.2 ... S.9 to North N.2 ... N.9
+		 */
+		case 0: /* S.2 */
+			set_port = &PORTD;
+			set_msk  = (_BV(PD3));
+			break;
+		case 1: /* S.3 */
+			set_port = &PORTD;
+			set_msk  = (_BV(PD2));
+			break;
+		case 2: /* S.4 */
+			set_port = &PORTD;
+			set_msk  = (_BV(PD4));
+			break;
+		case 3: /* S.5 */
+			set_port = &PORTD;
+			set_msk  = (_BV(PD6));
+			break;
+		case 4: /* S.6 */
+			set_port = &PORTD;
+			set_msk  = (_BV(PD5));
+			break;
+		case 5: /* S.7 */
+			set_port = &PORTD;
+			set_msk  = (_BV(PD7));
+			break;
+		case 6: /* S.8 */
+			set_port = &PORTB;
+			set_msk  = (_BV(PB0));
+			break;
+		case 7: /* S.9 */
+			set_port = &PORTB;
+			set_msk  = (_BV(PB1));
+			break;
+		case 8: /* N.2 */
+			set_port = &PORTC;
+			set_msk  = (_BV(PC5));
+			break;
+		case 9: /* N.3 */
+			set_port = &PORTC;
+			set_msk  = (_BV(PC4));
+			break;
+		case 10: /* N.4 */
+			set_port = &PORTC;
+			set_msk  = (_BV(PC3));
+			break;
+		case 11: /* N.5 */
+			set_port = &PORTC;
+			set_msk  = (_BV(PC2));
+			break;
+		case 12: /* N.6 */
+			set_port = &PORTB;
+			set_msk  = (_BV(PB2));
+			break;
+		case 13: /* N.7 */
+			set_port = &PORTB;
+			set_msk  = (_BV(PB5));
+			break;
+		case 14: /* N.8 */
+			set_port = &PORTB;
+			set_msk  = (_BV(PB3));
+			break;
+		case 15: /* N.9 */
+			set_port = &PORTB;
+			set_msk  = (_BV(PB4));
+			break;
+
+		default:
+			return; /* invalid ID provided */
+	}
+
+
+	if (new_state && set_msk)
+	{
+		*set_port |= set_msk;
+	} else if (!new_state && set_msk)
+	{
+		*set_port &= ~(set_msk);
+	}
+}
+
+/* @brief internal func to either set relative or absolute dimmer values
+ * @param id                identifier of dimmer channel
+ * @param new_state         relative or absolute value to subtract, add, or set
+ * @param cmd_relative      indicating whether the setting is relative (1) or absolute (0)
+ * @param cmd_relative_dir  indicating whether the value is to be subtracted (1) or added (0)
+ */
+
+void _set_dimmer (uint8_t id, uint8_t new_state, uint8_t cmd_relative, uint8_t cmd_relative_dir)
+{
+	if (id >= sizeof(dim_stat)) return;
+	if (new_state > 100) return;
+	
+	if (cmd_relative)
+	{
+		uint8_t tmp = dim_stat[id];
+		if (cmd_relative_dir)
+		{
+			if (tmp < new_state)
+			{
+				tmp = 0;
+			} else
+			{
+				tmp -= new_state;
+			}
+			dim_stat[id] = tmp;
+		} else
+		{
+			tmp += new_state;
+			if (tmp > 100)
+				tmp = 100;
+
+			dim_stat[id] = tmp;
+		}
+	} else
+	{
+		dim_stat[id] = new_state;
+	}
+	_dimmer_update_schedule();
+}
+
+void homectrl_rx_handler_local (uint8_t *rxbuf)
 {
 	/* not doing checks on packet len, all done in homectrl_rx_handler() from common */
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) rxbuf;
@@ -44,19 +189,132 @@ static void homectrl_rx_handler_local (uint8_t *rxbuf)
 			break;
 
 		case ha_type_relais_set:
-			break;
+		{
+			homectrl_pkt_relaisset_t *cmd = (homectrl_pkt_relaisset_t *) rxbuf;
+
+			if (cmd->r0_do_set != 0x0)
+			{
+				_set_relais (cmd->id0, cmd->r0_cmd);
+			}
+			if (cmd->r1_do_set != 0x0)
+			{
+				_set_relais (cmd->id1, cmd->r1_cmd);
+			}
+		}
+		break;
 
 		case ha_type_dim_set:
-			break;
+		{
+			homectrl_pkt_dimset_t *cmd = (homectrl_pkt_dimset_t *) rxbuf;
+			_set_dimmer (cmd->id, cmd->dim_value, cmd->dim_relative, cmd->dim_relative_dir);
+		}
+		break;
 
 		default:
 			return;
 	}
 }
 
+void _dimmer_tick()
+{
+
+}
+
+void _dimmer_init()
+{
+	// TBD: use timer 1...
+	TCCR1A = _BV(WGM11); /* mode 6: fast pwm, 9b, no pin toggles */
+	TCCR1B = _BV(WGM12) | _BV(CS11) | _BV(CS10); /* mode 6, clk / 64 */
+	TCCR1C = 0x00;
+}
+
+/* set actual value for dimmer channel output */
+inline void _dimmer_act_channel (uint8_t id, uint8_t set_value)
+{
+	uint8_t set_msk = 0x00;
+	
+
+	switch (id)
+	{
+		case 0:
+			set_msk = _BV(PD3);
+		break;
+		case 1:
+			set_msk = _BV(PD2);
+		break;
+		case 2:
+			set_msk = _BV(PD4);
+		break;
+		case 3:
+			set_msk = _BV(PD6);
+		break;
+		default:
+			return;
+	}
+
+	if (set_msk && set_value)
+	{
+		PORTD |= set_msk;
+	} else
+	{
+		PORTD &= ~(set_msk);
+	}
+}
+
+static void _dimmer_isr()
+{
+	static uint8_t current_chan = 0;
+
+	if (current_chan < sizeof(dim_stat)-1)
+	{
+		current_chan++;
+	} else
+	{
+		current_chan = 0;
+	}
+	
+	TCNT1 = ocr_values[current_chan];
+}
+
+void _dimmer_update_schedule()
+{
+	uint8_t i, k, min = 255, min_chan = 255;
+	
+	for (k=0; k<sizeof(dim_stat); k++)
+	{
+		uint16_t tmp;
+
+		for (i=0; i<sizeof(dim_stat); i++)
+		{
+			if (min < dim_stat[i])
+				continue;
+
+			min = dim_stat[i];
+			min_chan = i;
+		}
+
+		if (dim_stat[k] == 100)
+		{
+			_dimmer_act_channel (k, 1);
+			min_chan = DIMMER_CHAN_INVALID;
+		} else if (dim_stat[min_chan] == 0)
+		{
+			_dimmer_act_channel (k, 0);
+			min_chan = DIMMER_CHAN_INVALID;
+		}
+
+		ocr_channels[k] = min_chan;
+
+		tmp = dim_stat[k] * 256;
+		tmp /= ((uint16_t) 100);
+		ocr_values[k] = (uint8_t) (tmp & 0xff);
+	}
+}
+
 
 int main(void)
 {
+	uint8_t i;
 	homectrl_ctx_t ctx;
 
 	cli();
@@ -80,6 +338,11 @@ int main(void)
 	// DBG LED
 	DDRB |= _BV(PB5);
 
+	/* init relais / dimmer states */
+	for (i=0; i<sizeof(relais_stat); i++)
+		relais_stat[i] = 0x00;
+	for (i=0; i<sizeof(dim_stat); i++)
+		dim_stat[i] = 0x00;
 
 	time_init();
 	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
@@ -105,7 +368,7 @@ int main(void)
 	while(23)
 	{
 		homectrl_rx_handler(&ctx);
-
+		_dimmer_tick();
 		wdt_reset();
 	}
 }

@@ -1,5 +1,4 @@
 #include "homectrl_common.h"
-extern void homectrl_rx_handler_local (uint8_t *);
 
 
 
@@ -168,6 +167,10 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 		#endif
 	#endif
 		default:
+		// XXX: below test doesn't actually work as intended...
+		#ifndef homectrl_rx_handler_local
+			#error homectrl_rx_handler_local() not defined
+		#endif
 			homectrl_rx_handler_local (ctx->rxbuf);
 			_homectrl_align_rxbuf(ctx);
 			return HCTRL_RX_DATA_READY; /* let it be handled by calling function */ 
@@ -221,7 +224,6 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 		
 		case ha_type_dbg_echo_reply:
 		case ha_type_dbg_echo_rq:	return sizeof(homectrl_pkt_dbg_echo_t);
-		
 	#endif
 		case ha_type_ctrl_rst:		return sizeof(homectrl_pkt_ctrl_rst_t);
 		

@@ -135,6 +135,9 @@ void switch_task()
 	}
 
 }
+static volatile void homectrl_rx_handler_local (uint8_t *rxbuf)
+{
+}
 
 
 int main(void)

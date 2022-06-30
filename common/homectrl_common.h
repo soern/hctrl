@@ -72,3 +72,6 @@ void homectrl_tx_packet (uint8_t *data, uint8_t len);
 
 /* generate reset packet and magic */
 void homectrl_gen_reset (homectrl_ctx_t *ctx, uint8_t *pktbuf, uint8_t target_addr);
+
+
+void homectrl_rx_handler_local (uint8_t *);

@@ -3,8 +3,7 @@ FW_VER_MINOR := 1
 FW_VER_MAJOR := 1
 
 SRC := main.c 
-SRC += time.c
-SRC += debug.c
+#SRC += debug.c
 
 
 # MODULES := extlib/light_ws2812/light_ws2812_AVR/Light_WS2812
