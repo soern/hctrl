@@ -23,8 +23,8 @@
 #define DIMMER_CHAN_INVALID ((uint8_t) 0xff)
 
 static relais_stat_t relais_stat;
-static dim_stat_t dim_stat;
-static uint8_t ocr_values[sizeof(dim_stat)];
+static dim_stat4_t dim_stat;
+static uint16_t ocr_values[sizeof(dim_stat)];
 static uint8_t ocr_channels[sizeof(dim_stat)];
 static void _dimmer_isr();
 void _dimmer_update_schedule();
@@ -43,6 +43,23 @@ ISR(TIMER1_OVF_vect)
 {
 }
 
+void _set_relais_state (uint8_t id, uint8_t new_state)
+{
+	uint8_t idx = id / 8;
+	uint8_t setmsk = (0x01 << (id & 0x07));
+
+	if (id > sizeof(relais_stat_t) * 8)
+		return;
+	
+	if (0x00 == new_state)
+	{
+		relais_stat[idx] &= ~(setmsk);
+	} else
+	{
+		relais_stat[idx] |= setmsk;
+	}
+}
+
 
 
 /* @description switches select blocks
@@ -59,19 +76,19 @@ void _set_relais (uint8_t id, uint8_t new_state)
 		/* 
 		 * enumeration starts from south PIN S.2 ... S.9 to North N.2 ... N.9
 		 */
-		case 0: /* S.2 */
+		case 0: /* S.2 + Dim 0 */
 			set_port = &PORTD;
 			set_msk  = (_BV(PD3));
 			break;
-		case 1: /* S.3 */
+		case 1: /* S.3 + Dim 1 */
 			set_port = &PORTD;
 			set_msk  = (_BV(PD2));
 			break;
-		case 2: /* S.4 */
+		case 2: /* S.4 + Dim 2 */
 			set_port = &PORTD;
 			set_msk  = (_BV(PD4));
 			break;
-		case 3: /* S.5 */
+		case 3: /* S.5 + Dim 3 */
 			set_port = &PORTD;
 			set_msk  = (_BV(PD6));
 			break;
@@ -128,7 +145,7 @@ void _set_relais (uint8_t id, uint8_t new_state)
 			return; /* invalid ID provided */
 	}
 
-
+	_set_relais_state (id, new_state);
 	if (new_state && set_msk)
 	{
 		*set_port |= set_msk;
@@ -149,6 +166,8 @@ void _set_dimmer (uint8_t id, uint8_t new_state, uint8_t cmd_relative, uint8_t c
 {
 	if (id >= sizeof(dim_stat)) return;
 	if (new_state > 100) return;
+
+	_set_relais_state(id, 0);
 	
 	if (cmd_relative)
 	{
@@ -261,19 +280,59 @@ inline void _dimmer_act_channel (uint8_t id, uint8_t set_value)
 	}
 }
 
+/* dimmer_isr() - called from counter match interrupt
+ * - sets up next-in-line OCR value
+ */
+
 static void _dimmer_isr()
 {
 	static uint8_t current_chan = 0;
+	uint8_t i;
+	
+	/* this shouldn't occur, unless OCR1A is set to 0
+	 * - nonetheless, we'll tackle this case here.
+	 */
+	if (TCCNT1 == (uint16_t) 0)
+	{
+		for (i=0; i < sizeof(dim_stat); i++)
+			_dimmer_act_channel(i, 0);
+
+		return;
+	}
+	
+	/* turn channel off, unless relais_stat is set to 1, which is interpreted as "channel driven in relais mode"
+	 */
+	if (ocr_values[current_chan] == (uint16_t) 0
+		&& 0x00 == (relais_stat[0] & (0x01 << current_chan)))
+	{
+		_dimmer_act_channel(current_chan, 0);
+		current_chan++;
+		return;
+	}
+	
+	_dimmer_act_channel (current_chan, 1);
+	
+	/* also set channels that have equal OCR value */
+	for (i=current_chan; i < sizeof(dim_stat)-1; i++)
+	{
+		if (ocr_values[i] != ocr_values[i+1])
+			break;
+
+		_dimmer_act_channel (current_chan, 1);
+		current_chan++;
+	}
 
 	if (current_chan < sizeof(dim_stat)-1)
 	{
-		current_chan++;
+		uint8_t i;
+
 	} else
 	{
 		current_chan = 0;
 	}
 	
-	TCNT1 = ocr_values[current_chan];
+	OCR1A = ocr_values[current_chan];
+	current_chan++;	
 }
 
 void _dimmer_update_schedule()
@@ -305,9 +364,9 @@ void _dimmer_update_schedule()
 
 		ocr_channels[k] = min_chan;
 
-		tmp = dim_stat[k] * 256;
+		tmp = dim_stat[k] * 512;
 		tmp /= ((uint16_t) 100);
-		ocr_values[k] = (uint8_t) (tmp & 0xff);
+		ocr_values[k] = tmp;
 	}
 }
 
@@ -340,9 +399,9 @@ int main(void)
 
 	/* init relais / dimmer states */
 	for (i=0; i<sizeof(relais_stat); i++)
-		relais_stat[i] = 0x00;
+		relais_stat[i] = 0;
 	for (i=0; i<sizeof(dim_stat); i++)
-		dim_stat[i] = 0x00;
+		dim_stat[i] = 0;
 
 	time_init();
 	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default

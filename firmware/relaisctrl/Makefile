@@ -11,7 +11,7 @@ SRC := main.c
 # $LIBS defined through module makefiles, but must be initialized (empty) below
 LIBS :=
 MODULES := ../../common 
-MODULES := ../common 
+MODULES += ../common 
 MODULES += ../lib/1wire
 MODULES += ../lib/uart
 -include $(patsubst %, %/module.mk, $(MODULES))
@@ -22,6 +22,8 @@ INCLUDES := ../../common
 
 OBJ := $(patsubst %.c, %.o, $(filter %.c,$(SRC)))
 #OBJ = main.o # $(PROJECTNAME).o
+$(info SRC files are $(SRC))
+$(info OBJ files are $(OBJ))
 
 # hardware revision 
 HWREV         := 0
@@ -57,7 +59,7 @@ ERASECMD      ?= # avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB0 
 all: $(OUT).elf lst text eeprom
 
 clean:
-	rm -rf $(OUT) *.o *.lst *.map *.hex *.bin *.srec
+	rm -rf $(OUT) *.o *.lst *.map *.hex *.bin *.srec $(OBJ)
 	rm -rf *.srec $(OUT).elf
 
 flash: $(OUT).hex

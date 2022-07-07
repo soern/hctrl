@@ -167,10 +167,12 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 		#endif
 	#endif
 		default:
+		/*
 		// XXX: below test doesn't actually work as intended...
 		#ifndef homectrl_rx_handler_local
 			#error homectrl_rx_handler_local() not defined
 		#endif
+		*/
 			homectrl_rx_handler_local (ctx->rxbuf);
 			_homectrl_align_rxbuf(ctx);
 			return HCTRL_RX_DATA_READY; /* let it be handled by calling function */ 
