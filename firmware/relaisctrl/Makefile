@@ -1,6 +1,10 @@
 PROJECTNAME = relaisctrl
 FW_VER_MINOR := 1
-FW_VER_MAJOR := 1
+FW_VER_MAJOR := 0
+
+# relaisctrl amount of dimmer channels
+N_DIMMER_CHANNELS := 4
+N_RELAIS_CHANNELS := 16
 
 SRC := main.c 
 #SRC += debug.c
@@ -40,7 +44,7 @@ MCU_AS	      ?= avr-as
 OPTIMIZE      ?= -Os
 WARNINGS      ?= -Wall -Winline
 DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV) -DUART_RX_BUFFER_SIZE=16 -DUART_TX_BUFFER_SIZE=32
-DEFS          +=  -DFW_VER_MINOR=$(FW_VER_MINOR) -DFW_VER_MAJOR=$(FW_VER_MAJOR)
+DEFS          +=  -DFW_VER_MINOR=$(FW_VER_MINOR) -DFW_VER_MAJOR=$(FW_VER_MAJOR) -DN_DIMMER_CHANNELS=$(N_DIMMER_CHANNELS) -DN_RELAIS_CHANNELS=$(N_RELAIS_CHANNELS)
 LIBPARAMS     :=  $(addprefix -I,$(LIBS))
 CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS) -I $(INCLUDES)
 ASFLAGS	      += -mmcu=avr5

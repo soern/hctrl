@@ -1,3 +1,15 @@
+/**** relaisctrl main ******
+ *
+ * TODO
+ *
+ *
+ * OPTIONAL
+ * - implement memory function?
+ * -- option A: switches send relais commands on short press, a dimmer-controlled channel is re-enabled to previous state when seeing a relais on command?
+ * -- option B: switches always send dimmer relative commands
+ */
+
+
 #include <avr/io.h>
 #include <avr/power.h>
 #include <avr/sleep.h>
@@ -24,9 +36,12 @@
 
 static relais_stat_t relais_stat;
 static dim_stat4_t dim_stat;
-static uint16_t ocr_values[sizeof(dim_stat)];
-static uint8_t ocr_channels[sizeof(dim_stat)];
+static uint16_t ocr_values[N_DIMMER_CHANNELS];
+static uint8_t ocr_channels[N_DIMMER_CHANNELS];
 static void _dimmer_isr();
+
+/* mask of enabled dimmer channels */
+static uint8_t dimmer_channels;
 void _dimmer_update_schedule();
 extern void homectrl_rx_handler_local (uint8_t *rxbuf);
 
@@ -146,6 +161,14 @@ void _set_relais (uint8_t id, uint8_t new_state)
 	}
 
 	_set_relais_state (id, new_state);
+	if (id < N_DIMMER_CHANNELS
+		&& (dimmer_channels & (0x01<<id)))
+	{
+		/* do not actually actuate port, but let dimmer ISR handle this */
+		return;
+	}
+
+	/* actuate relais */
 	if (new_state && set_msk)
 	{
 		*set_port |= set_msk;
@@ -155,7 +178,7 @@ void _set_relais (uint8_t id, uint8_t new_state)
 	}
 }
 
-/* @brief internal func to either set relative or absolute dimmer values
+/* @brief internal func to either set relative or absolute dimmer values. parses incoming commands from RS485.
  * @param id                identifier of dimmer channel
  * @param new_state         relative or absolute value to subtract, add, or set
  * @param cmd_relative      indicating whether the setting is relative (1) or absolute (0)
@@ -164,9 +187,15 @@ void _set_relais (uint8_t id, uint8_t new_state)
 
 void _set_dimmer (uint8_t id, uint8_t new_state, uint8_t cmd_relative, uint8_t cmd_relative_dir)
 {
-	if (id >= sizeof(dim_stat)) return;
+	/* sanity checks */
+	if (id >= N_DIMMER_CHANNELS) return;
 	if (new_state > 100) return;
+	
+	/* mark as dimmer channel */
+	dimmer_channels |= (0x01 << id);
 
+	/* a previously relais-controled channel will be turned off
+	 * turn relais stat off, in case it was previously enabled */
 	_set_relais_state(id, 0);
 	
 	if (cmd_relative)
@@ -281,6 +310,7 @@ inline void _dimmer_act_channel (uint8_t id, uint8_t set_value)
 }
 
 /* dimmer_isr() - called from counter match interrupt
+ * - is periodically called from timer ISR
  * - sets up next-in-line OCR value
  */
 
@@ -292,9 +322,9 @@ static void _dimmer_isr()
 	/* this shouldn't occur, unless OCR1A is set to 0
 	 * - nonetheless, we'll tackle this case here.
 	 */
-	if (TCCNT1 == (uint16_t) 0)
+	if (TCNT1 == (uint16_t) 0)
 	{
-		for (i=0; i < sizeof(dim_stat); i++)
+		for (i=0; i < N_DIMMER_CHANNELS; i++)
 			_dimmer_act_channel(i, 0);
 
 		return;
@@ -313,7 +343,7 @@ static void _dimmer_isr()
 	_dimmer_act_channel (current_chan, 1);
 	
 	/* also set channels that have equal OCR value */
-	for (i=current_chan; i < sizeof(dim_stat)-1; i++)
+	for (i=current_chan; i < N_DIMMER_CHANNELS-1; i++)
 	{
 		if (ocr_values[i] != ocr_values[i+1])
 			break;
@@ -322,28 +352,26 @@ static void _dimmer_isr()
 		current_chan++;
 	}
 
-	if (current_chan < sizeof(dim_stat)-1)
+	if (current_chan < N_DIMMER_CHANNELS-1)
 	{
-		uint8_t i;
-
+		current_chan++;	
 	} else
 	{
 		current_chan = 0;
 	}
 	
 	OCR1A = ocr_values[current_chan];
-	current_chan++;	
 }
 
 void _dimmer_update_schedule()
 {
 	uint8_t i, k, min = 255, min_chan = 255;
 	
-	for (k=0; k<sizeof(dim_stat); k++)
+	for (k=0; k<N_DIMMER_CHANNELS; k++)
 	{
 		uint16_t tmp;
 
-		for (i=0; i<sizeof(dim_stat); i++)
+		for (i=0; i<N_DIMMER_CHANNELS; i++)
 		{
 			if (min < dim_stat[i])
 				continue;
@@ -398,10 +426,15 @@ int main(void)
 	DDRB |= _BV(PB5);
 
 	/* init relais / dimmer states */
-	for (i=0; i<sizeof(relais_stat); i++)
+	for (i=0; i<sizeof(relais_stat_t); i++)
 		relais_stat[i] = 0;
-	for (i=0; i<sizeof(dim_stat); i++)
+	for (i=0; i<N_DIMMER_CHANNELS; i++)
 		dim_stat[i] = 0;
+	/* no dimmer channels enabled - may consider to do this via EEPROM config later
+	 * for the moment, this will be decided on the fly, i.e. a dimmer channel is enabled
+	 * upon the reception of the first dimming command
+	 */	
+	dimmer_channels = 0x00;
 
 	time_init();
 	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default

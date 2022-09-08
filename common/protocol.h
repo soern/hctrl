@@ -110,14 +110,14 @@ typedef struct
 
 /* relais status & absolute setting */
 typedef uint8_t relais_stat_t[4];
-typedef uint8_t dim_stat_t[4];
+typedef uint8_t dim_stat4_t[4];
 
 typedef struct
 {
 	homectrl_hdr_t hdr;
 	uint8_t ser;                 /* serial num */
 	relais_stat_t relais_stat;   /* switch status */
-	dim_stat_t dim_stat;         /* dim status */
+	dim_stat4_t dim_stat;         /* dim status */
 } homectrl_pkt_relaisstat_t;
 
 /*** relais ctrl: REVIEW below additions from Q1/2022 ***/
