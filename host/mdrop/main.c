@@ -14,6 +14,12 @@
 	#define MIN(a,b) ((a > b) ? b : a)
 #endif
 
+extern void homectrl_rx_handler_local (uint8_t *rxbuf);
+/* dummy */
+void homectrl_rx_handler_local (uint8_t *rxbuf)
+{
+}
+
 /* debug output */
 int _dbg_file = 2;
 

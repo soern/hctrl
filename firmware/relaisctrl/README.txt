@@ -30,3 +30,12 @@
 
 
 http://busyducks.com/ascii-art-arduinos
+
+
+
+SUPPORTED COMMANDS:
+
+homectrl_pkt_relaisset_t:
+	Relais setting, 1 or 2 relais
+homectrl_pkt_dimset_t
+	Dimmer setting
