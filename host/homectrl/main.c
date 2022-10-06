@@ -114,6 +114,7 @@ void print_help(char *av[])
 		"the following opts are supported:\n"
 		"\t-a <address>   address [hex]\n"
 		"\t-d <data>      hex string data, e.g. 090ea9a9\n"
+		"\t-D             do a dry run\n"
 		"\t-n <repeat>    emit the same transmission multiple times\n"
 		"\t-p <portname>  set the serial port name\n"
 		"\t-t <type>      packet type - hex or str\n",
@@ -162,6 +163,11 @@ homectrl_type_e hctrl_type_from_string (const char *str)
 	return ha_type_invalid;	
 }
 
+void dummy_tx (uint8_t *pkt)
+{
+	// XXX tbd
+}
+
 int main (int ac, char *av[])
 {
 	char portname[256];
@@ -173,12 +179,13 @@ int main (int ac, char *av[])
 	uint8_t *pkt_data = pkt->data;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) &pkt_data[0];
 	size_t pkt_len = sizeof(homectrl_hdr_t);
+	int dryrun = 0;
 	
 	assert (pkt != NULL);
 	/* serial port default */
 	strcpy (portname, "/dev/ttyUSB0");
 	
-	while ((opt = getopt(ac, av, "ah:n:p:")) != -1)
+	while ((opt = getopt(ac, av, "ah:n:p:d:D")) != -1)
 	{
 		switch (opt)
 		{
@@ -224,6 +231,9 @@ int main (int ac, char *av[])
 				}
 				
 			}
+			case 'D':
+				dryrun = 1;
+			break;
 			break;
 			case 'p':
 				strncpy (portname, optarg, MIN(sizeof(portname)-1, strlen(optarg)));
@@ -232,7 +242,7 @@ int main (int ac, char *av[])
 				n_tx = atoi(optarg);
 				if (n_tx < 1 || n_tx > 9999)
 				{
-					printf ("error: repeat %i times - are you serious?\n", n_tx);
+					printf ("error: repeat %i times - r u nuts?\n", n_tx);
 					return - __LINE__;
 				}
 			break;
@@ -260,27 +270,35 @@ int main (int ac, char *av[])
 		}
 		current_opt++;
 	}
-
-	printf("using device %s\n", portname);
 	
-	fd = open (portname, O_RDWR | O_NOCTTY | O_SYNC);
-	if (fd < 0)
-	{
-		err ("error %d opening %s: %s", errno, portname, strerror (errno));
-		return -1;
-	}
-	
-	set_interface_attribs (fd, B57600, 0);  // set speed to 57600bps, 8n1 (no parity)
-
 	hdr->crc = homectrl_crc_packet ((uint8_t *) pkt, pkt_len);
-	
-	for (i=0; i<n_tx; i++)
-		write (fd, &pkt, pkt_len);
 
-	usleep ((3 + 25) * 100 * sizeof(pkt));             // sleep enough to transmit the 7 plus
+	if (!dryrun)
+	{
+
+		printf("using device %s\n", portname);
+		
+		fd = open (portname, O_RDWR | O_NOCTTY | O_SYNC);
+		if (fd < 0)
+		{
+			err ("error %d opening %s: %s", errno, portname, strerror (errno));
+			return -1;
+		}
+		
+		set_interface_attribs (fd, B57600, 0);  // set speed to 57600bps, 8n1 (no parity)
+
+		for (i=0; i<n_tx; i++)
+			write (fd, &pkt, pkt_len);
+
+		usleep ((3 + 25) * 100 * sizeof(pkt));             // sleep enough to transmit the 7 plus
+	} else
+	{
+		dummy_tx (pkt);
+	}
+
+	
 	// receive 25:  approx 100 uS per char transmit
 	char buf [4096];
-
 	memset (buf, 0x00, sizeof(buf));
 
 	return 0;

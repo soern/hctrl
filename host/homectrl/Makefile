@@ -1,7 +1,6 @@
 PROJECTNAME = homectrl
 
 SRC := main.c
-SRC += ../common/host_crc8.c
 
 LIBS := ../common/
 #LIBS += ../../common/
