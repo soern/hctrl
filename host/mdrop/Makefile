@@ -7,7 +7,7 @@ LIBS := ../common/
 LIBS += ../../common/
 
 #MODULES += lib/AVR-UART-lib
-#-include $(patsubst %, %/module.mk, $(MODULES))
+-include $(patsubst %, %/module.mk, $(MODULES))
 
 
 OBJ := $(patsubst %.c, %.o, $(filter %.c,$(SRC)))

@@ -4,10 +4,12 @@ SRC := main.c
 SRC += ../common/host_crc8.c
 
 LIBS := ../common/
-LIBS += ../../common/
+#LIBS += ../../common/
 
-#MODULES += lib/AVR-UART-lib
-#-include $(patsubst %, %/module.mk, $(MODULES))
+
+MODULES += ../common
+MODULES += ../../common
+-include $(patsubst %, %/module.mk, $(MODULES))
 
 
 OBJ := $(patsubst %.c, %.o, $(filter %.c,$(SRC)))

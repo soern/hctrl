@@ -44,6 +44,8 @@ typedef enum __attribute__ ((__packed__))
 	ha_bl485_fill_page       = 0xBF, /* fill page */
 	ha_bl485_crc_page        = 0xBC, /* crc16 page buffer */
 	ha_bl485_commit_page     = 0xB0, /* write page */
+
+	ha_type_invalid          = 0x00 /* dummy */
 } homectrl_type_e;
 
 typedef struct
@@ -53,6 +55,12 @@ typedef struct
 	homectrl_type_e type;
 	uint8_t crc;
 } homectrl_hdr_t;
+
+typedef struct
+{
+	homectrl_hdr_t hdr;
+	uint8_t data[];
+} homectrl_generic_pkt_t;
 
 /* switch status */
 typedef uint8_t sw_stat_t[4];

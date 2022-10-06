@@ -26,8 +26,8 @@
 #pragma once
 
 extern int _dbg_file;
-#define dbg(f, a...) dprintf (_dbg_file, "% 20s:% 22s:% 5i:\t" f "\n", __FILE__, __func__, __LINE__, ##a)
-#define err(f, a...) fprintf (stderr, "% 20s:% 22s:% 5i:\t" f "\n", __FILE__, __func__, __LINE__, ##a)
+#define dbg(f, a...) dprintf (_dbg_file, "%*s:%*s:% 5i:\t" f "\n", 20, __FILE__, 22, __func__, __LINE__, ##a)
+#define err(f, a...) fprintf (stderr, "%*s:%*s:% 5i:\t" f "\n", 20, __FILE__, 22, __func__, __LINE__, ##a)
 #ifndef MAX
 	#define MAX(a,b) ((a>b)?a:b)
 #endif

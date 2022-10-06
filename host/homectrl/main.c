@@ -3,6 +3,7 @@
 #include <string.h>
 #include <termios.h>
 #include <unistd.h>
+#include <getopt.h>
 #include <stdio.h>
 #include "../../common/protocol.h"
 #include "../../common/homectrl_common.h"
@@ -111,29 +112,121 @@ void print_help(char *av[])
 {
 	printf ("usage: %s <oppts>\n"
 		"the following opts are supported:\n"
-		"\t-p <portname>  set the serial port name\n"
+		"\t-a <address>   address [hex]\n"
+		"\t-d <data>      hex string data, e.g. 090ea9a9\n"
 		"\t-n <repeat>    emit the same transmission multiple times\n"
-		,
+		"\t-p <portname>  set the serial port name\n"
+		"\t-t <type>      packet type - hex or str\n",
 		av[0]);
+}
+
+homectrl_type_e hctrl_type_from_string (const char *str)
+{
+	if (strcasecmp (str, "swstat"))
+		return ha_type_swstat;
+	if (strcasecmp (str, "temp"))
+		return ha_type_temp;
+	if (strcasecmp (str, "temp_hum"))
+		return ha_type_temp_hum;
+	if (strcasecmp (str, "relais_stat"))
+		return ha_type_relais_stat;
+	if (strcasecmp (str, "relais_set"))
+		return ha_type_relais_set;
+	if (strcasecmp (str, "dim_set"))
+		return ha_type_dim_set;
+	if (strcasecmp (str, "dbg_str"))
+		return ha_type_dbg_str;
+	if (strcasecmp (str, "dbg"))
+		return ha_type_dbg;
+	if (strcasecmp (str, "dbg_echo_rq"))
+		return ha_type_dbg_echo_rq;
+	if (strcasecmp (str, "dbg_echo_reply"))
+		return ha_type_dbg_echo_reply;
+	if (strcasecmp (str, "ctrl_rst"))
+		return ha_type_ctrl_rst;
+	if (strcasecmp (str, "devinfo"))
+		return ha_type_devinfo;
+	if (strcasecmp (str, "init"))
+		return ha_bl485_init;
+	if (strcasecmp (str, "boot"))
+		return ha_bl485_boot;
+	if (strcasecmp (str, "error"))
+		return ha_bl485_error;
+	if (strcasecmp (str, "fill_page"))
+		return ha_bl485_fill_page;
+	if (strcasecmp (str, "crc_page"))
+		return ha_bl485_crc_page;
+	if (strcasecmp (str, "commit_page"))
+		return ha_bl485_commit_page;
+	
+	return ha_type_invalid;	
 }
 
 int main (int ac, char *av[])
 {
 	char portname[256];
 	int fd = 0;
-	int opt;
-	uint8_t i;
-	homectrl_pkt_dbg_echo_t pkt;
+	int i;
+	int opt, current_opt = 1;
+	int n_tx = 1; /* number of transmissions */
+	homectrl_generic_pkt_t *pkt = malloc (sizeof(homectrl_hdr_t) + 256);
+	uint8_t *pkt_data = pkt->data;
+	homectrl_hdr_t *hdr = (homectrl_hdr_t *) &pkt_data[0];
+	size_t pkt_len = sizeof(homectrl_hdr_t);
 	
+	assert (pkt != NULL);
 	/* serial port default */
 	strcpy (portname, "/dev/ttyUSB0");
 	
-	while (opt = getopt(ac, av, "phn:"))
+	while ((opt = getopt(ac, av, "ah:n:p:")) != -1)
 	{
 		switch (opt)
 		{
+			case 'a':
+			{
+				unsigned int tmp = 0;
+				if (strlen(optarg) != 2)
+				{
+					printf ("error: address argument requires 2 hex digits\n");
+					return - __LINE__;
+				}
+				if (1 != sscanf (optarg, "%02x", &tmp))
+				{
+					printf ("error: couldn't parse type\n");
+					return - __LINE__;
+				}
+				hdr->id = 0xff & tmp;
+			}
+			break;
+			case 'd':
+			{
+				size_t len = strlen(optarg);
+				char *rbuf = optarg;
+
+				if (strlen(optarg) % 2)
+				{
+					printf ("error: data array len seems awkward\n");
+					return - __LINE__;
+				}
+
+				for (i=0; i<len/2; i++)
+				{
+					unsigned int tmp = 0;
+
+					if (1 != sscanf (rbuf, "%02x", &tmp))
+					{
+						printf("error: failed to parse data string at byte %i\n", i);
+						return - __LINE__;
+					}
+					pkt_data[i] = 0xff & tmp;
+					rbuf += 2;
+					pkt_len++;
+				}
+				
+			}
+			break;
 			case 'p':
-				strncpy (portname, optarg, strlen(optarg));
+				strncpy (portname, optarg, MIN(sizeof(portname)-1, strlen(optarg)));
 			break;
 			case 'n':
 				n_tx = atoi(optarg);
@@ -143,12 +236,29 @@ int main (int ac, char *av[])
 					return - __LINE__;
 				}
 			break;
+			case 't':
+				if (strlen(optarg) >= 3)
+				{
+					hdr->type = hctrl_type_from_string(optarg);
+				} else
+				{
+					unsigned int tmp = 0;
+					if (1 != sscanf (optarg, "%02x", &tmp))
+					{
+						printf ("error: couldn't parse type\n");
+						return - __LINE__;
+					}
+					hdr->type = 0xff & tmp;
+				}
+			break;
 			case 'h':
 			default:
+				printf ("opt: %c, optarg: %s\n", opt, optarg);
 				print_help(av);
 				return - __LINE__;
 			break;
 		}
+		current_opt++;
 	}
 
 	printf("using device %s\n", portname);
@@ -161,16 +271,11 @@ int main (int ac, char *av[])
 	}
 	
 	set_interface_attribs (fd, B57600, 0);  // set speed to 57600bps, 8n1 (no parity)
-	
 
-	pkt.hdr.id = 0x42;
-	pkt.hdr.pre = HOMECTRL_PREAMBLE;
-	pkt.hdr.type = ha_type_dbg_echo_rq;
+	hdr->crc = homectrl_crc_packet ((uint8_t *) pkt, pkt_len);
 	
-	for (i=0; i<sizeof(pkt.data); i++)
-		pkt.data[i] = i ^ 0xa5;
-
-	write (fd, &pkt, sizeof(pkt));
+	for (i=0; i<n_tx; i++)
+		write (fd, &pkt, pkt_len);
 
 	usleep ((3 + 25) * 100 * sizeof(pkt));             // sleep enough to transmit the 7 plus
 	// receive 25:  approx 100 uS per char transmit
