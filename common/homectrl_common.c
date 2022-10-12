@@ -77,9 +77,9 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 
 	for (; ctx->rxbuf_len<HOMECTRL_RX_BUF_SIZE;)
 	{
+	#if HOMECTRL_ON_MCU	
 		unsigned int rv;
 		/* HOST CODE IS MISSING HERE. */
-	#if HOMECTRL_ON_MCU	
 		rv = uart_getc();
 
 

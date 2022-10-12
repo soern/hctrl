@@ -72,7 +72,7 @@ int set_interface_attribs (int fd, int speed, int parity)
 
 void set_blocking (int fd, int should_block)
 {
-	struct termios tty;
+	ptruct termios tty;
 	memset (&tty, 0, sizeof tty);
 	if (tcgetattr (fd, &tty) != 0)
 	{
@@ -163,7 +163,7 @@ homectrl_type_e hctrl_type_from_string (const char *str)
 	return ha_type_invalid;	
 }
 
-void dummy_tx (uint8_t *pkt)
+void dummy_tx (homectrl_generic_pkt_t *pkt)
 {
 	// XXX tbd
 }

@@ -253,6 +253,10 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 		{
 			dbg ("CRC mismatch: expected %02x, got %02x", expect_crc, hdr->crc);
 		}
+	} else if (expect_len < len)
+	{
+		/* not yet the expected len */
+		return 0;
 	}
 
 	switch (hdr->type)
@@ -262,7 +266,6 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 		{
 			const size_t raw_hdr_size = sizeof(homectrl_pkt_dbg_str_t) - sizeof(((homectrl_pkt_dbg_str_t *) 0)->data);
 			homectrl_pkt_dbg_str_t *hp;
-			int i;
 			char dbg_str[1024];
 
 			if (len < raw_hdr_size)
@@ -292,7 +295,7 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 
 			if (len < sizeof(homectrl_pkt_devinfo_t))
 			{
-				dbg ("received to short devinfo packet. rxlen = %i, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
+				dbg ("received to short devinfo packet. rxlen = %zu, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
 				hctrl_dump_pkt (buf, len);
 				return - __LINE__;
 			}
@@ -321,7 +324,7 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 
 			if (len < sizeof(homectrl_pkt_swstat_t))
 			{
-				dbg ("received to short swstat packet. rxlen = %i\n", len);
+				dbg ("received to short swstat packet. rxlen = %zu\n", len);
 				return - __LINE__;
 			}
 
@@ -345,11 +348,10 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 		{
 			const size_t raw_hdr_size = sizeof(homectrl_pkt_temp_t) - sizeof(((homectrl_pkt_temp_t *) 0)->data);
 			homectrl_pkt_temp_t *hp;
-			size_t i;
 			
 			if (len < sizeof(homectrl_pkt_temp_t))
 			{
-				dbg ("received to short temp reportpacket. rxlen = %i\n", len);
+				dbg ("received to short temp reportpacket. rxlen = %zu\n", len);
 				return - __LINE__;
 			}
 			
@@ -421,7 +423,7 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 			
 			
 
-			dbg ("received unknown packet, totallen %i, proclen %i: %s", len, k+1, s);
+			dbg ("received unknown packet, totallen %zu, proclen %i: %s", len, k+1, s);
 			bytes_processed = 1; /* forward-iterate parent caller by 1 byte, let them attempt another time... */
 		}
 		break;
@@ -451,6 +453,9 @@ int main (int ac, char *av[])
 	uint8_t i;
 	homectrl_pkt_dbg_echo_t pkt;
 	struct mosquitto *m_sess;
+	ssize_t n;
+	size_t bpos = 0;
+	char buf [4096];
 	
 	mosquitto_lib_init();
 	
@@ -490,27 +495,39 @@ int main (int ac, char *av[])
 
 	usleep ((3 + 25) * 100 * sizeof(pkt));             // sleep enough to transmit the 7 plus
 	// receive 25:  approx 100 uS per char transmit
-	char buf [4096];
 
 	memset (buf, 0x00, sizeof(buf));
 
 	while (42)
 	{
-		ssize_t n = read (fd, buf, sizeof (buf));  // read up to 100 characters if ready to read
-		size_t bpos = 0;
 		int rv;
+		int readmax = sizeof(buf) - bpos;
+
+		if (readmax <= 0)
+		{
+			dbg ("buggy rx code dropped %i bytes", sizeof(buf) - readmax);
+			bpos = 0;
+			readmax = sizeof(buf);
+		}
+		n = read (fd, &buf[bpos], readmax);  // read up to 100 characters if ready to read
 
 		while (n > 0)
 		{
 			int rv;
-			rv = hctrl_parse_pkt (m_sess, &buf[bpos], n);
+			rv = hctrl_parse_pkt (m_sess, (uint8_t *) &buf[bpos], n);
 			if (rv < 0)
 			{
 				dbg ("dropped %i bytes due to parse_packet error %i", n, rv);
 				break;
 			}
+
 			bpos += rv;
 			n -= rv;
+		}
+		if (rv == 0)
+		{
+			/* didn't yet receive the expected len */
+			continue;
 		}
 
 		rv = mosquitto_loop (m_sess, 10, 1); /* WTF? */
