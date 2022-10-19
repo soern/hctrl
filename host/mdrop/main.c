@@ -331,6 +331,9 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 
 
 			crc = homectrl_crc_packet ((uint8_t *) st, sizeof(homectrl_pkt_swstat_t));
+
+			if (crc == expect_crc)
+				crc_s = crc_ok;
 			
 			dbg ("swstat packet: src %02x, serial %02x, data %02x %02x %02x %02x, chk: %02x [%s]",
 				st->hdr.id, st->ser, st->sw_stat[3], st->sw_stat[2], st->sw_stat[1], st->sw_stat[0], st->hdr.crc,
@@ -356,12 +359,12 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 			}
 			
 			hp = (homectrl_pkt_temp_t *) buf;
-			#if 0
 			if (len == raw_hdr_size)
 			{
-				dbg ("received empty treport. rxlen = %i, id = 0x%02X\n", len, hdr->id);
+				dbg ("received empty treport. rxlen = %zu, id = 0x%02X\n", len, hdr->id);
 				return - __LINE__;
 			}
+			#if 0
 			
 			if (len != raw_hdr_size + (hp->len * sizeof(homectrl_temp_data_t)))
 			{
@@ -505,7 +508,7 @@ int main (int ac, char *av[])
 
 		if (readmax <= 0)
 		{
-			dbg ("buggy rx code dropped %i bytes", sizeof(buf) - readmax);
+			dbg ("buggy rx code dropped %zu bytes", sizeof(buf) - readmax);
 			bpos = 0;
 			readmax = sizeof(buf);
 		}
@@ -517,7 +520,7 @@ int main (int ac, char *av[])
 			rv = hctrl_parse_pkt (m_sess, (uint8_t *) &buf[bpos], n);
 			if (rv < 0)
 			{
-				dbg ("dropped %i bytes due to parse_packet error %i", n, rv);
+				dbg ("dropped %zu bytes due to parse_packet error %i", n, rv);
 				break;
 			}
 

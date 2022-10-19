@@ -72,7 +72,7 @@ int set_interface_attribs (int fd, int speed, int parity)
 
 void set_blocking (int fd, int should_block)
 {
-	ptruct termios tty;
+	struct termios tty;
 	memset (&tty, 0, sizeof tty);
 	if (tcgetattr (fd, &tty) != 0)
 	{
@@ -165,7 +165,18 @@ homectrl_type_e hctrl_type_from_string (const char *str)
 
 void dummy_tx (homectrl_generic_pkt_t *pkt)
 {
-	// XXX tbd
+	int i;
+	uint8_t len = homectrl_pktlen(pkt->hdr.type, (uint8_t *) pkt);
+	uint8_t remlen = len - sizeof(homectrl_hdr_t);
+	homectrl_hdr_t *hdr = &pkt->hdr;
+	printf ("dummy tx: len=%u, pre=%02x, id=%02x, type=%02x, crc=%02x [",
+		len, hdr->pre, hdr->id, hdr->type, hdr->crc);
+
+	for (i=0; i<remlen; i++)
+		printf ("%02x%c", pkt->data[i],
+			(i == remlen-1) ? ']' : ',');
+	
+	printf ("\n");
 }
 
 int main (int ac, char *av[])
@@ -176,8 +187,9 @@ int main (int ac, char *av[])
 	int opt, current_opt = 1;
 	int n_tx = 1; /* number of transmissions */
 	homectrl_generic_pkt_t *pkt = malloc (sizeof(homectrl_hdr_t) + 256);
+	homectrl_ctx_t ctx;
 	uint8_t *pkt_data = pkt->data;
-	homectrl_hdr_t *hdr = (homectrl_hdr_t *) &pkt_data[0];
+	homectrl_hdr_t *hdr = (homectrl_hdr_t *) pkt;
 	size_t pkt_len = sizeof(homectrl_hdr_t);
 	int dryrun = 0;
 	
@@ -185,14 +197,14 @@ int main (int ac, char *av[])
 	/* serial port default */
 	strcpy (portname, "/dev/ttyUSB0");
 	
-	while ((opt = getopt(ac, av, "ah:n:p:d:D")) != -1)
+	while ((opt = getopt(ac, av, "a:d:Dh:n:p:t:")) != -1)
 	{
 		switch (opt)
 		{
 			case 'a':
 			{
 				unsigned int tmp = 0;
-				if (strlen(optarg) != 2)
+				if (strlen(optarg) != 2 || optarg == NULL)
 				{
 					printf ("error: address argument requires 2 hex digits\n");
 					return - __LINE__;
@@ -203,6 +215,7 @@ int main (int ac, char *av[])
 					return - __LINE__;
 				}
 				hdr->id = 0xff & tmp;
+				ctx.my_addr = hdr->id;
 			}
 			break;
 			case 'd':
@@ -271,8 +284,7 @@ int main (int ac, char *av[])
 		current_opt++;
 	}
 	
-	hdr->crc = homectrl_crc_packet ((uint8_t *) pkt, pkt_len);
-
+	homectrl_finalize_packet (&ctx, hdr, hdr->type);
 	if (!dryrun)
 	{
 
@@ -293,6 +305,7 @@ int main (int ac, char *av[])
 		usleep ((3 + 25) * 100 * sizeof(pkt));             // sleep enough to transmit the 7 plus
 	} else
 	{
+		dbg ("doing dummy tx");
 		dummy_tx (pkt);
 	}
 
