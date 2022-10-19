@@ -45,7 +45,7 @@ typedef enum __attribute__ ((__packed__))
 	ha_bl485_crc_page        = 0xBC, /* crc16 page buffer */
 	ha_bl485_commit_page     = 0xB0, /* write page */
 
-	ha_type_invalid          = 0x00 /* dummy */
+	ha_type_invalid          = 0xEE /* dummy */
 } homectrl_type_e;
 
 typedef struct

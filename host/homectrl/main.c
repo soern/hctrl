@@ -169,6 +169,13 @@ void dummy_tx (homectrl_generic_pkt_t *pkt)
 	uint8_t len = homectrl_pktlen(pkt->hdr.type, (uint8_t *) pkt);
 	uint8_t remlen = len - sizeof(homectrl_hdr_t);
 	homectrl_hdr_t *hdr = &pkt->hdr;
+
+	if (len == 0 || hdr->type == ha_type_invalid)
+	{
+		err ("couldn't determine length for packet type 0x%02x or len (%02x)", hdr->type, len);
+		return;
+	}
+
 	printf ("dummy tx: len=%u, pre=%02x, id=%02x, type=%02x, crc=%02x [",
 		len, hdr->pre, hdr->id, hdr->type, hdr->crc);
 
