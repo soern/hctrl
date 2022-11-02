@@ -14,6 +14,35 @@
 	#define MIN(a,b) ((a > b) ? b : a)
 #endif
 
+typedef struct
+{
+	char namestr[32];
+	homectrl_type_e type;
+} type2enum_t;
+
+static type2enum_t t2e[] = {
+	{"swstat", ha_type_swstat},
+	{"temp", ha_type_temp},
+	{"temp_hum", ha_type_temp_hum},
+	{"relais_stat", ha_type_relais_stat},
+	{"relais_set", ha_type_relais_set},
+	{"dim_set", ha_type_dim_set},
+	{"dbg_str", ha_type_dbg_str},
+	{"dbg", ha_type_dbg},
+	{"dbg_echo_rq", ha_type_dbg_echo_rq},
+	{"dbg_echo_reply", ha_type_dbg_echo_reply},
+	{"ctrl_rst", ha_type_ctrl_rst},
+	{"devinfo", ha_type_devinfo},
+	{"init", ha_bl485_init},
+	{"boot", ha_bl485_boot},
+	{"error", ha_bl485_error},
+	{"fill_page", ha_bl485_fill_page},
+	{"crc_page", ha_bl485_crc_page},
+	{"commit_page", ha_bl485_commit_page},
+	{"invalid", ha_type_invalid}	
+};
+
+
 extern void homectrl_rx_handler_local (uint8_t *rxbuf);
 /* dummy */
 void homectrl_rx_handler_local (uint8_t *rxbuf)
@@ -117,49 +146,30 @@ void print_help(char *av[])
 		"\t-D             do a dry run\n"
 		"\t-n <repeat>    emit the same transmission multiple times\n"
 		"\t-p <portname>  set the serial port name\n"
-		"\t-t <type>      packet type - hex or str\n",
+		"\t-t <type>      packet type - hex or str. -t ? gives a list.\n",
 		av[0]);
+}
+
+void print_supported_types ()
+{
+	int i, last_i = sizeof(t2e) / sizeof(type2enum_t);
+
+	for (i=0; i<last_i; i++)
+	{
+		printf ("%s%c ", t2e[i].namestr, (i == last_i-1) ? ' ' : ',');
+	}
 }
 
 homectrl_type_e hctrl_type_from_string (const char *str)
 {
-	if (strcasecmp (str, "swstat"))
-		return ha_type_swstat;
-	if (strcasecmp (str, "temp"))
-		return ha_type_temp;
-	if (strcasecmp (str, "temp_hum"))
-		return ha_type_temp_hum;
-	if (strcasecmp (str, "relais_stat"))
-		return ha_type_relais_stat;
-	if (strcasecmp (str, "relais_set"))
-		return ha_type_relais_set;
-	if (strcasecmp (str, "dim_set"))
-		return ha_type_dim_set;
-	if (strcasecmp (str, "dbg_str"))
-		return ha_type_dbg_str;
-	if (strcasecmp (str, "dbg"))
-		return ha_type_dbg;
-	if (strcasecmp (str, "dbg_echo_rq"))
-		return ha_type_dbg_echo_rq;
-	if (strcasecmp (str, "dbg_echo_reply"))
-		return ha_type_dbg_echo_reply;
-	if (strcasecmp (str, "ctrl_rst"))
-		return ha_type_ctrl_rst;
-	if (strcasecmp (str, "devinfo"))
-		return ha_type_devinfo;
-	if (strcasecmp (str, "init"))
-		return ha_bl485_init;
-	if (strcasecmp (str, "boot"))
-		return ha_bl485_boot;
-	if (strcasecmp (str, "error"))
-		return ha_bl485_error;
-	if (strcasecmp (str, "fill_page"))
-		return ha_bl485_fill_page;
-	if (strcasecmp (str, "crc_page"))
-		return ha_bl485_crc_page;
-	if (strcasecmp (str, "commit_page"))
-		return ha_bl485_commit_page;
-	
+	int i;
+
+	for (i=0; i<sizeof(t2e) / sizeof(type2enum_t); i++)
+	{
+		if (strcasecmp (str, t2e[i].namestr) == 0)
+			return t2e[i].type;
+	}
+
 	return ha_type_invalid;	
 }
 
@@ -167,7 +177,6 @@ void dummy_tx (homectrl_generic_pkt_t *pkt)
 {
 	int i;
 	uint8_t len = homectrl_pktlen(pkt->hdr.type, (uint8_t *) pkt);
-	uint8_t remlen = len - sizeof(homectrl_hdr_t);
 	homectrl_hdr_t *hdr = &pkt->hdr;
 
 	if (len == 0 || hdr->type == ha_type_invalid)
@@ -179,9 +188,9 @@ void dummy_tx (homectrl_generic_pkt_t *pkt)
 	printf ("dummy tx: len=%u, pre=%02x, id=%02x, type=%02x, crc=%02x [",
 		len, hdr->pre, hdr->id, hdr->type, hdr->crc);
 
-	for (i=0; i<remlen; i++)
-		printf ("%02x%c", pkt->data[i],
-			(i == remlen-1) ? ']' : ',');
+	for (i=0; i<len; i++)
+		printf ("%02x%c", ((uint8_t *) pkt)[i],
+			(i == len-1) ? ']' : ',');
 	
 	printf ("\n");
 }
@@ -218,7 +227,9 @@ int main (int ac, char *av[])
 				}
 				if (1 != sscanf (optarg, "%02x", &tmp))
 				{
-					printf ("error: couldn't parse type\n");
+					printf ("error: couldn't parse type\nsupported types: ");
+					print_supported_types ();
+					printf ("\n");
 					return - __LINE__;
 				}
 				hdr->id = 0xff & tmp;
@@ -275,7 +286,9 @@ int main (int ac, char *av[])
 					unsigned int tmp = 0;
 					if (1 != sscanf (optarg, "%02x", &tmp))
 					{
-						printf ("error: couldn't parse type\n");
+						printf ("error: couldn't parse type\nsupported types: ");
+						print_supported_types ();
+						printf ("\n");
 						return - __LINE__;
 					}
 					hdr->type = 0xff & tmp;
