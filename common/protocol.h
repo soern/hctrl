@@ -104,7 +104,7 @@ typedef struct
 		r1_do_set:1; /* evaluate r1_cmd and set relais */
 } homectrl_pkt_relaisset_t;
 
-/* homectrl_pkt_dimset_t: command to actuate 2 relais at a time */
+/* homectrl_pkt_dim_set_t: command to actuate 2 relais at a time */
 typedef struct
 {
 	homectrl_hdr_t hdr;
@@ -113,7 +113,7 @@ typedef struct
 	uint8_t dim_relative_dir:1; /* 0: positive / add, 1: subtract */
 
 	uint8_t dim_value;    /* absolute or relative value */
-} homectrl_pkt_dimset_t;
+} homectrl_pkt_dim_set_t;
 
 
 /* relais status & absolute setting */
@@ -126,7 +126,7 @@ typedef struct
 	uint8_t ser;                 /* serial num */
 	relais_stat_t relais_stat;   /* switch status */
 	dim_stat4_t dim_stat;         /* dim status */
-} homectrl_pkt_relaisstat_t;
+} homectrl_pkt_relais_stat_t;
 
 /*** relais ctrl: REVIEW below additions from Q1/2022 ***/
 

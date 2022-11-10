@@ -25,6 +25,7 @@
 #include "protocol.h"
 //#include "homectrl_fw_common.h"
 #include "homectrl_common.h"
+#include "relaisctrl_config.h"
 
 #define SWITCHMSK (_BV(PD6) | _BV(PD5) | _BV(PD4) | _BV(PD3))
 #define MYUBBR 16
@@ -36,9 +37,12 @@
 
 static relais_stat_t relais_stat;
 static dim_stat4_t dim_stat;
+static uint8_t _relaisctrl_status_prio = 0;
+static uint8_t _relaisctrl_status_ser = 0;
 static uint16_t ocr_values[N_DIMMER_CHANNELS];
 static uint8_t ocr_channels[N_DIMMER_CHANNELS];
 static void _dimmer_isr();
+void _relaisctrl_status_update();
 
 /* mask of enabled dimmer channels */
 static uint8_t dimmer_channels;
@@ -58,6 +62,8 @@ ISR(TIMER1_OVF_vect)
 {
 }
 
+/* internal state handling - does not actuate relais
+ */
 void _set_relais_state (uint8_t id, uint8_t new_state)
 {
 	uint8_t idx = id / 8;
@@ -176,6 +182,8 @@ void _set_relais (uint8_t id, uint8_t new_state)
 	{
 		*set_port &= ~(set_msk);
 	}
+
+	_relaisctrl_status_update();
 }
 
 /* @brief internal func to either set relative or absolute dimmer values. parses incoming commands from RS485.
@@ -224,6 +232,7 @@ void _set_dimmer (uint8_t id, uint8_t new_state, uint8_t cmd_relative, uint8_t c
 		dim_stat[id] = new_state;
 	}
 	_dimmer_update_schedule();
+	_relaisctrl_status_update();
 }
 
 void homectrl_rx_handler_local (uint8_t *rxbuf)
@@ -253,7 +262,7 @@ void homectrl_rx_handler_local (uint8_t *rxbuf)
 
 		case ha_type_dim_set:
 		{
-			homectrl_pkt_dimset_t *cmd = (homectrl_pkt_dimset_t *) rxbuf;
+			homectrl_pkt_dim_set_t *cmd = (homectrl_pkt_dim_set_t *) rxbuf;
 			_set_dimmer (cmd->id, cmd->dim_value, cmd->dim_relative, cmd->dim_relative_dir);
 		}
 		break;
@@ -263,9 +272,73 @@ void homectrl_rx_handler_local (uint8_t *rxbuf)
 	}
 }
 
-void _dimmer_tick()
-{
 
+void _relaisctrl_status_tx(homectrl_ctx_t *ctx)
+{
+	const uint8_t i_max = sizeof(relais_stat_t); 
+	uint8_t i;
+	homectrl_pkt_relais_stat_t pkt;
+
+	pkt.ser = _relaisctrl_status_ser;
+
+	for (i=0; i<i_max; i++)
+	{
+		pkt.relais_stat[i] = relais_stat[i];
+	}
+
+	for (i=0; i<sizeof(dim_stat4_t); i++)
+	{
+		pkt.dim_stat[i] = dim_stat[i];
+	}
+
+	homectrl_finalize_packet (ctx, &pkt.hdr, ha_type_relais_stat);
+	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(homectrl_pkt_relais_stat_t));
+}
+
+void _relaisctrl_status_update()
+{
+	_relaisctrl_status_ser++;
+	_relaisctrl_status_prio = 3;
+}
+
+void _status_task(homectrl_ctx_t *ctx)
+{
+	static uint16_t next_sw_tx = 0;
+	static uint16_t last_invocation = 0;
+	uint16_t time_now, time_delta;
+
+	time_now = time_get_ms();
+
+	/* next second? */
+	if (time_now < last_invocation)
+	{
+		time_now += 1000;
+	}
+	time_delta = time_now - last_invocation;
+	last_invocation = time_get_ms();
+
+	if (time_delta > 1000)
+	{
+		time_delta = 1000;
+	}
+	
+	if (next_sw_tx <= time_delta)
+	{
+		_relaisctrl_status_tx(ctx);
+		switch (_relaisctrl_status_prio)
+		{
+			case 0:
+				next_sw_tx = HOMECTRL_TX_INTERVAL_DFLT;
+				break;
+			default:
+				next_sw_tx = HOMECTRL_TX_INTERVAL_P1;
+				_relaisctrl_status_prio--;
+				break;
+		}
+	} else
+	{
+		next_sw_tx -= time_delta;
+	}
 }
 
 void _dimmer_init()
@@ -336,20 +409,19 @@ static void _dimmer_isr()
 		&& 0x00 == (relais_stat[0] & (0x01 << current_chan)))
 	{
 		_dimmer_act_channel(current_chan, 0);
-		current_chan++;
-		return;
-	}
-	
-	_dimmer_act_channel (current_chan, 1);
-	
-	/* also set channels that have equal OCR value */
-	for (i=current_chan; i < N_DIMMER_CHANNELS-1; i++)
+	} else
 	{
-		if (ocr_values[i] != ocr_values[i+1])
-			break;
-
 		_dimmer_act_channel (current_chan, 1);
-		current_chan++;
+		
+		/* also set channels that have equal OCR value */
+		for (i=current_chan; i < N_DIMMER_CHANNELS-1; i++)
+		{
+			if (ocr_values[i] != ocr_values[i+1])
+				break;
+
+			_dimmer_act_channel (current_chan, 1);
+			current_chan++;
+		}
 	}
 
 	if (current_chan < N_DIMMER_CHANNELS-1)
@@ -460,7 +532,7 @@ int main(void)
 	while(23)
 	{
 		homectrl_rx_handler(&ctx);
-		_dimmer_tick();
+		_relaisctrl_status_tx(&ctx);
 		wdt_reset();
 	}
 }

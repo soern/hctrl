@@ -1,0 +1,8 @@
+#pragma once
+
+#ifndef HOMECTRL_TX_INTERVAL_DFLT
+	#define HOMECTRL_TX_INTERVAL_DFLT 3701
+#endif
+#ifndef HOMECTRL_TX_INTERVAL_P1
+	#define HOMECTRL_TX_INTERVAL_P1 131
+#endif
