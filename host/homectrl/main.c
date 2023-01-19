@@ -173,9 +173,17 @@ homectrl_type_e hctrl_type_from_string (const char *str)
 	return ha_type_invalid;	
 }
 
-void dummy_tx (homectrl_generic_pkt_t *pkt)
+void dump_packet (int len, uint8_t *pkt)
 {
 	int i;
+
+	for (i=0; i<len; i++)
+		printf ("%02x%c", ((uint8_t *) pkt)[i],
+			(i == len-1) ? ']' : ',');
+}
+
+void dummy_tx (homectrl_generic_pkt_t *pkt)
+{
 	uint8_t len = homectrl_pktlen(pkt->hdr.type, (uint8_t *) pkt);
 	homectrl_hdr_t *hdr = &pkt->hdr;
 
@@ -188,10 +196,7 @@ void dummy_tx (homectrl_generic_pkt_t *pkt)
 	printf ("dummy tx: len=%u, pre=%02x, id=%02x, type=%02x, crc=%02x [",
 		len, hdr->pre, hdr->id, hdr->type, hdr->crc);
 
-	for (i=0; i<len; i++)
-		printf ("%02x%c", ((uint8_t *) pkt)[i],
-			(i == len-1) ? ']' : ',');
-	
+	dump_packet (len, (uint8_t *) pkt);
 	printf ("\n");
 }
 
@@ -213,7 +218,7 @@ int main (int ac, char *av[])
 	/* serial port default */
 	strcpy (portname, "/dev/ttyUSB0");
 	
-	while ((opt = getopt(ac, av, "a:d:Dh:n:p:t:")) != -1)
+	while ((opt = getopt(ac, av, "a:d:Dh:n:p:t:r:")) != -1)
 	{
 		switch (opt)
 		{
@@ -241,7 +246,7 @@ int main (int ac, char *av[])
 				size_t len = strlen(optarg);
 				char *rbuf = optarg;
 
-				if (strlen(optarg) % 2)
+				if (len % 2)
 				{
 					printf ("error: data array len seems awkward\n");
 					return - __LINE__;
@@ -262,9 +267,9 @@ int main (int ac, char *av[])
 				}
 				
 			}
+			break;
 			case 'D':
 				dryrun = 1;
-			break;
 			break;
 			case 'p':
 				strncpy (portname, optarg, MIN(sizeof(portname)-1, strlen(optarg)));
@@ -276,6 +281,39 @@ int main (int ac, char *av[])
 					printf ("error: repeat %i times - r u nuts?\n", n_tx);
 					return - __LINE__;
 				}
+			break;
+			case 'r':
+			{
+				#if 0
+				int relais_id, onoff;
+				static int relais_idx = 0;
+
+				if (ac < optind-2)
+				{
+					dbg ("fooooooooo");
+					break;
+				}
+
+				relais_id = atoi(optarg);
+
+				if (0 == strcasecmp(av[optind], "on") || 0 == atoi(optarg))
+				{
+					onoff = 0;
+				} else if (0 == strcasecmp(av[optind], "off") || 1 == atoi(optarg))
+				{
+					onoff = 1;
+				} else
+				{
+					err("can't parse relais arguments properly\n");
+					break;
+				}
+
+				dbg("optarg %i, ac %i\n", optind, ac);
+				dbg("r called with opt: %s %i %s .... ", optarg, optind, av[optind]);
+				optind++;
+				relaisidx++;
+				#endif
+			}
 			break;
 			case 't':
 				if (strlen(optarg) >= 3)
@@ -305,6 +343,13 @@ int main (int ac, char *av[])
 	}
 	
 	homectrl_finalize_packet (&ctx, hdr, hdr->type);
+
+	if (homectrl_pktlen(hdr->type, (uint8_t *) pkt) != pkt_len)
+	{
+		printf ("packet size mismatch. packet type %02x should be %i bytes long, but have %i bytes\n",
+			hdr->type, homectrl_pktlen(hdr->type, (uint8_t *) pkt), pkt_len);
+	}
+	dump_packet (4, pkt);
 	if (!dryrun)
 	{
 
@@ -319,8 +364,12 @@ int main (int ac, char *av[])
 		
 		set_interface_attribs (fd, B57600, 0);  // set speed to 57600bps, 8n1 (no parity)
 
+		printf ("sending packet: ");
+		dump_packet (pkt_len, (uint8_t *) pkt);
+		printf ("\n");
+
 		for (i=0; i<n_tx; i++)
-			write (fd, &pkt, pkt_len);
+			write (fd, pkt, pkt_len);
 
 		usleep ((3 + 25) * 100 * sizeof(pkt));             // sleep enough to transmit the 7 plus
 	} else

@@ -48,6 +48,8 @@ void _relaisctrl_status_update();
 static uint8_t dimmer_channels;
 void _dimmer_update_schedule();
 extern void homectrl_rx_handler_local (uint8_t *rxbuf);
+extern void homectrl_tx_enable();
+extern void homectrl_rx_enable();
 
 ISR(PCINT2_vect)
 {
@@ -61,6 +63,17 @@ ISR(TIMER1_COMPA_vect)
 ISR(TIMER1_OVF_vect)
 {
 }
+void homectrl_tx_enable()
+{
+	PORTC |= _BV(PC0);
+}
+void homectrl_rx_enable()
+{
+	PORTC &= ~(_BV(PC0));
+}
+
+
+void homectrl_rx_enable();
 
 /* internal state handling - does not actuate relais
  */
@@ -273,6 +286,8 @@ void homectrl_rx_handler_local (uint8_t *rxbuf)
 }
 
 
+/* @brief transmit current status
+ */
 void _relaisctrl_status_tx(homectrl_ctx_t *ctx)
 {
 	const uint8_t i_max = sizeof(relais_stat_t); 
@@ -295,6 +310,8 @@ void _relaisctrl_status_tx(homectrl_ctx_t *ctx)
 	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(homectrl_pkt_relais_stat_t));
 }
 
+/* @brief trigger status update to be sent. will be handled within status task.
+ */
 void _relaisctrl_status_update()
 {
 	_relaisctrl_status_ser++;
@@ -477,14 +494,20 @@ int main(void)
 	homectrl_ctx_t ctx;
 
 	cli();
+	wdt_disable();
+	MCUSR &= ~(_BV(WDRF));
+	MCUCR |= _BV(IVCE);
+	MCUCR &= ~(_BV(IVSEL));
 	
 	/* outputs */
 	DDRD |= (_BV(PD2) | _BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6) | _BV(PD7));
 	DDRB |= (_BV(PB0) | _BV(PB1) | _BV(PB2) | _BV(PB3) | _BV(PB4) | _BV(PB5));
 	DDRC |= (_BV(PC2) | _BV(PC3) | _BV(PC4) | _BV(PC5));
 
-	/* rs485 rx/tx */
-	DDRC |= (_BV(PC0));
+	/* rs485 tx: output */
+	DDRC |= (_BV(PC1));
+	/* rx: input */
+	PORTC |= _BV(PD0);
 
 
 	/* RS485 ~read_enable / tx_enable */

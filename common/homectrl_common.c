@@ -203,10 +203,11 @@ void homectrl_tx_devinfo (homectrl_ctx_t *ctx, uint8_t bl_mode,
 
 uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 {
-	homectrl_hdr_t *hdr = (homectrl_hdr_t *) pkt;
 	switch (in_type)
 	{
+		homectrl_hdr_t *hdr = (homectrl_hdr_t *) pkt;
 	#ifndef IS_BOOTLOADER
+
 		case ha_type_dbg:
 		case ha_type_dbg_str:
 		{
@@ -319,13 +320,13 @@ void homectrl_tx_packet (uint8_t *data, uint8_t len)
 #ifdef HOMECTRL_ON_MCU
 	uint8_t i;
 	
-	PORTC |= _BV(PC3);
+	homectrl_tx_enable();
 	//_delay_us(500);
 	_delay_ms(5);
 	for (i=0; i<len; i++)
 		uart_putc (data[i]);
 	
 	_delay_ms(8); /* XXX this is crude. it should be disabled after the transmission actually ends */
-	PORTC &= ~(_BV(PC3));
+	homectrl_rx_enable();
 #endif
 }

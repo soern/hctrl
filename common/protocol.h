@@ -118,6 +118,8 @@ typedef struct
 
 /* relais status & absolute setting */
 typedef uint8_t relais_stat_t[4];
+
+/* dimmer status: brightness value from 0..100 */
 typedef uint8_t dim_stat4_t[4];
 
 typedef struct
@@ -128,7 +130,7 @@ typedef struct
 	dim_stat4_t dim_stat;         /* dim status */
 } homectrl_pkt_relais_stat_t;
 
-/*** relais ctrl: REVIEW below additions from Q1/2022 ***/
+/*** relais ctrl: REVIEW below additions from Q1/2022 - not yet used ***/
 
 /* pin association */
 typedef struct rctrl_pin_assoc_s
@@ -146,6 +148,8 @@ typedef struct rctrl_cfg_sw_assoc_s
 	uint8_t bit_value : 1;
 	uint8_t enable : 1;
 } rctrl_cfg_sw_assoc_t;
+
+/*** end of new relais ctrl commands */
 
 /* Switch status watchlist entry */
 typedef struct rctrl_sw_stat_rx_s

@@ -135,8 +135,9 @@ void switch_task()
 	}
 
 }
-static volatile void homectrl_rx_handler_local (uint8_t *rxbuf)
+void homectrl_rx_handler_local (uint8_t *rxbuf)
 {
+	asm volatile ("nop");
 }
 
 
@@ -158,9 +159,14 @@ int main(void)
 	DDRD &= ~(_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6));
 	PORTD |= (_BV(PD3) | _BV(PD4) | _BV(PB5) | _BV(PD6));
 
-	/* RS485 ~read_enable / tx_enable */
+	/* RS485 ~read_enable / tx_enable on PD3. set to output and disable */
 	DDRC |= (_BV(PC3));
 	PORTC &= ~(_BV(PC3));
+	
+	/* TX pin */
+	DDRD |= _BV(PD1);
+	/* RX pin pullup */
+	PORTC &= _BV(PD0);
 
 	/* pin change interrupts */
 	PCMSK2 |= _BV(PCINT19) | _BV(PCINT20) | _BV(PCINT21) | _BV(PCINT22);

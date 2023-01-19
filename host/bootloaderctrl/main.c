@@ -47,6 +47,14 @@ typedef struct
 } bl_host_ctx_t;
 
 void hctrl_dump_pkt (uint8_t *buf, size_t len);
+
+
+extern void homectrl_rx_handler_local (uint8_t *rxbuf);
+void homectrl_rx_handler_local (uint8_t *rxbuf)
+{
+	asm volatile ("nop");
+}
+
 int set_interface_attribs (int fd_serial, int speed, int parity)
 {
 	struct termios tty;

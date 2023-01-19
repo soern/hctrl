@@ -77,3 +77,5 @@ void homectrl_gen_reset (homectrl_ctx_t *ctx, uint8_t *pktbuf, uint8_t target_ad
 
 
 void homectrl_rx_handler_local (uint8_t *);
+void homectrl_tx_enable();
+void homectrl_rx_enable();
