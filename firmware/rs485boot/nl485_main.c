@@ -37,6 +37,13 @@
 static void (*app_ptr)(void) = (void *)0x0000;
 static uint8_t pdata[SPM_PAGESIZE];
 
+extern void homectrl_rx_handler_local (uint8_t *rxbuf);
+void homectrl_rx_handler_local (uint8_t *rxbuf)
+{
+	asm volatile ("nop");
+}
+
+
 void bl485_tx_error (homectrl_ctx_t *ctx, uint8_t ecode)
 {
 	bl485_error_t epk;
@@ -107,7 +114,7 @@ void bl485_tx_crc16 (homectrl_ctx_t *ctx)
 		pkt.crc16 = _crc16_update (pkt.crc16, pdata[i]);
 	}
 
-	homectrl_finalize_packet (ctx, (uint8_t *) &pkt, ha_bl485_crc_page);
+	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_bl485_crc_page);
 	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(pkt));
 }
 
@@ -130,6 +137,14 @@ static void bl485_boot_app ( void )
 }
 
 
+void homectrl_tx_enable()
+{
+	RS485_EN_PORT |= _BV(RS485_EN_PIN);
+}
+void homectrl_rx_enable()
+{
+	RS485_EN_PORT &= ~(_BV(RS485_EN_PIN));
+}
 
 
 int main (void)
@@ -137,7 +152,6 @@ int main (void)
 {
 	homectrl_ctx_t ctx;
 	uint8_t time_last_s = 0, time_s = 0;
-	uint8_t last_tx_s = 0;
 	uint8_t seen_host = 0;
 
 	uint16_t current_page = 0;
@@ -150,17 +164,17 @@ int main (void)
 	cli();
 	
 	/* RS485 ~read_enable / tx_enable */
-	DDRC |= (_BV(PC3));
-	PORTC &= ~(_BV(PC3));
+	RS485_EN_DDR |= (_BV(RS485_EN_PIN));
+	RS485_EN_PORT &= ~(_BV(RS485_EN_PIN));
 	
 	/* debug led */
 	DDRB |= (_BV(PB5));
 	PORTB &= ~(_BV(PB5));
 
 	/* tx pin */
-	DDRD |= (_BV(PD0));
+	RS485_TX_DDR |= (_BV(RS485_TX_PIN));
 	/* rx pullup */
-	PORTD |= _BV(PD1);
+	RS485_RX_PORT |= _BV(RS485_RX_PIN);
 	
 
 	#if (MCU == atmega328p) || (MCU == atmega168)

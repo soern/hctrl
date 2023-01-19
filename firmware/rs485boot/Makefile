@@ -33,16 +33,51 @@ BOOT_SECTION_START := 0x7000
 # HFUSE=0xd9
 # LFUSE=0x77
 
+$(info wtf $(targetboard))
+
+ifeq ($(targetboard), "relaisctrl")
+	$(info using targetboard relaisctrl)
+	RS485_EN_PIN ?= PC0
+	RS485_EN_PORT ?= PORTC
+	RS485_EN_DDR ?= DDRC
+
+	RS485_TX_DDR ?= DDRD
+	RS485_TX_PIN ?= PD1
+	RS485_TX_PORT ?= PORTC
+
+	RS485_RX_DDR ?= DDRD
+	RS485_RX_PIN ?= PD0
+	RS485_RX_PORT ?= PORTC
+else ifeq ($(targetboard), "switchctrl")
+	$(info using targetboard switchctrl)
+	RS485_EN_PIN ?= PC3
+	RS485_EN_PORT ?= PORTC
+	RS485_EN_DDR ?= DDRC
+
+	RS485_TX_DDR ?= DDRD
+	RS485_TX_PIN ?= PD1
+	RS485_TX_PORT ?= PORTC
+
+	RS485_RX_DDR ?= DDRD
+	RS485_RX_PIN ?= PD0
+	RS485_RX_PORT ?= PORTC
+else
+#	$(error please define targetboard parameter)
+	
+endif
+
 # Default values
-OUT           = $(PROJECTNAME)
-$(info OUT is $(OUT))
+OUT           = $(targetboard)-bootloader
 MCU_TARGET    ?= atmega328p
 MCU_CC        ?= avr-gcc
 MCU_AS	      ?= avr-as
 OPTIMIZE      ?= -Os 
 WARNINGS      ?= -Wall -Winline
 DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV) -DFW_VER_MINOR=$(FW_VER_MINOR) -DFW_VER_MAJOR=$(FW_VER_MAJOR)
-DEFS          += -DBL_TIMEOUT_S=$(BL_TIMEOUT_S)
+DEFS          += -DRS485_EN_PORT=$(RS485_EN_PORT) -DRS485_EN_PIN=$(RS485_EN_PIN) -DRS485_EN_DDR=$(RS485_EN_DDR)
+DEFS          += -DRS485_TX_PORT=$(RS485_TX_PORT) -DRS485_TX_PIN=$(RS485_TX_PIN) -DRS485_TX_DDR=$(RS485_TX_DDR)
+DEFS          += -DRS485_RX_PORT=$(RS485_RX_PORT) -DRS485_RX_PIN=$(RS485_RX_PIN) -DRS485_RX_DDR=$(RS485_RX_DDR)
+DEFS          += -DBL_TIMEOUT_S=$(BL_TIMEOUT_S) -DHOMECTRL_ON_MCU
 DEFS          += -DIS_BOOTLOADER=1
 LIBPARAMS     :=  $(addprefix -I,$(LIBS))
 CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS) -g
