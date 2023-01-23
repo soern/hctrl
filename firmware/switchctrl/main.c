@@ -135,7 +135,7 @@ void switch_task()
 	}
 
 }
-void homectrl_rx_handler_local (uint8_t *rxbuf)
+void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 {
 	asm volatile ("nop");
 }

@@ -507,7 +507,7 @@ int main(void)
 	/* rs485 tx: output */
 	DDRC |= (_BV(PC1));
 	/* rx: input */
-	PORTC |= _BV(PD0);
+	PORTC |= _BV(PC0);
 
 
 	/* RS485 ~read_enable / tx_enable */

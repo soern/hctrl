@@ -33,37 +33,37 @@ BOOT_SECTION_START := 0x7000
 # HFUSE=0xd9
 # LFUSE=0x77
 
-$(info wtf $(targetboard))
+$(info targetboard is $(targetboard))
 
-ifeq ($(targetboard), "relaisctrl")
-	$(info using targetboard relaisctrl)
-	RS485_EN_PIN ?= PC0
-	RS485_EN_PORT ?= PORTC
-	RS485_EN_DDR ?= DDRC
+# XXX somethings's wrong with this comparison below.
+ifeq ($(targetboard), relaisctrl)
+$(info using targetboard relaisctrl)
+RS485_EN_PIN ?= PC0
+RS485_EN_PORT ?= PORTC
+RS485_EN_DDR ?= DDRC
 
-	RS485_TX_DDR ?= DDRD
-	RS485_TX_PIN ?= PD1
-	RS485_TX_PORT ?= PORTC
+RS485_TX_DDR ?= DDRD
+RS485_TX_PIN ?= PD1
+RS485_TX_PORT ?= PORTD
 
-	RS485_RX_DDR ?= DDRD
-	RS485_RX_PIN ?= PD0
-	RS485_RX_PORT ?= PORTC
+RS485_RX_DDR ?= DDRD
+RS485_RX_PIN ?= PD0
+RS485_RX_PORT ?= PORTD
 else ifeq ($(targetboard), "switchctrl")
-	$(info using targetboard switchctrl)
-	RS485_EN_PIN ?= PC3
-	RS485_EN_PORT ?= PORTC
-	RS485_EN_DDR ?= DDRC
+$(info using targetboard switchctrl)
+RS485_EN_PIN ?= PC3
+RS485_EN_PORT ?= PORTC
+RS485_EN_DDR ?= DDRC
 
-	RS485_TX_DDR ?= DDRD
-	RS485_TX_PIN ?= PD1
-	RS485_TX_PORT ?= PORTC
+RS485_TX_DDR ?= DDRD
+RS485_TX_PIN ?= PD1
+RS485_TX_PORT ?= PORTD
 
-	RS485_RX_DDR ?= DDRD
-	RS485_RX_PIN ?= PD0
-	RS485_RX_PORT ?= PORTC
+RS485_RX_DDR ?= DDRD
+RS485_RX_PIN ?= PD0
+RS485_RX_PORT ?= PORTD
 else
-#	$(error please define targetboard parameter)
-	
+$(info no targetboard parameter specified!)
 endif
 
 # Default values
@@ -102,9 +102,9 @@ ERASECMD      ?= # avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB0 
 all: $(OUT).elf lst text eeprom
 
 clean:
-	rm -f $(OUT) *.o *.lst *.map *.hex *.bin *.srec
-	rm -f $(OBJ)
-	rm -f *.srec $(OUT).elf
+	rm -f -- $(OUT) *.o *.lst *.map *.hex *.bin *.srec
+	rm -f -- $(OBJ)
+	rm -f -- *.srec $(OUT).elf
 
 flash: $(OUT).hex
 	$(ERASECMD)

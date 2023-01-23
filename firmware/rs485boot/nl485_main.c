@@ -37,10 +37,74 @@
 static void (*app_ptr)(void) = (void *)0x0000;
 static uint8_t pdata[SPM_PAGESIZE];
 
-extern void homectrl_rx_handler_local (uint8_t *rxbuf);
-void homectrl_rx_handler_local (uint8_t *rxbuf)
+extern void homectrl_rx_handler_local (homectrl_ctx_t *);
+int8_t seen_host = 0;
+uint16_t current_page = 0;
+
+uint8_t bl485_fill_page (bl485_fill_page_t *fp);
+static void bl485_boot_app (void);
+
+void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 {
-	asm volatile ("nop");
+
+	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
+
+	switch (hdr->type)
+	{
+		case ha_bl485_init:
+			seen_host = 1;
+		break;
+		case ha_bl485_boot:
+			bl485_boot_app();
+		break;
+		case ha_bl485_fill_page:
+		{
+			bl485_fill_page_t *fpcmd = (bl485_fill_page_t *) ctx->rxbuf;
+			uint8_t rv = bl485_fill_page (fpcmd);
+			seen_host = 1;
+
+			if (rv != 2)
+				break;
+
+			current_page = fpcmd->page;
+		}	
+		/* fallthrough if rv == 2 */
+
+		case ha_bl485_crc_page:
+			bl485_tx_crc16 (ctx);
+		break;
+		case ha_bl485_commit_page:
+			boot_program_page (current_page, pdata);
+			bl485_tx_error (ctx, 0x00);
+			memset (pdata, 0xff, sizeof(pdata));
+		break;
+		#if 0
+		{
+			bl485_fill_page_t *fp = ctx.rxbuf;
+			uint16_t local_crc = 0xffff;
+			uint8_t i;
+			seen_host = 1;
+
+			for (i=0; i<SPM_PAGESIZE; i++)
+			{
+				local_crc = _crc16_update (local_crc, fp->data[i]);
+			}
+
+			if (local_crc != fp->crc16)
+			{
+				bl485_tx_error (&ctx, 0xEC);
+				break;
+			} else
+			{
+				//boot_program_page (fp->page, fp->data);
+				bl485_tx_error (&ctx, 0x00);
+			}
+		}
+		#endif
+		break;
+		default:
+		break;
+	}
 }
 
 
@@ -139,6 +203,9 @@ static void bl485_boot_app ( void )
 
 void homectrl_tx_enable()
 {
+#ifndef RS485_EN_PIN
+	#error foo
+#endif
 	RS485_EN_PORT |= _BV(RS485_EN_PIN);
 }
 void homectrl_rx_enable()
@@ -152,9 +219,9 @@ int main (void)
 {
 	homectrl_ctx_t ctx;
 	uint8_t time_last_s = 0, time_s = 0;
-	uint8_t seen_host = 0;
+	current_page = 0;
 
-	uint16_t current_page = 0;
+	seen_host = 0;
 
 	/* WDT reset flag clear */
 	MCUSR &= ~(1 << WDRF);
@@ -165,7 +232,7 @@ int main (void)
 	
 	/* RS485 ~read_enable / tx_enable */
 	RS485_EN_DDR |= (_BV(RS485_EN_PIN));
-	RS485_EN_PORT &= ~(_BV(RS485_EN_PIN));
+	homectrl_rx_enable();
 	
 	/* debug led */
 	DDRB |= (_BV(PB5));
@@ -199,7 +266,6 @@ int main (void)
 	while (2)
 	{
 		uint8_t rv;
-		homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx.rxbuf;
 		rv = homectrl_rx_handler (&ctx);
 		
 		/* timeout handling */
@@ -220,63 +286,6 @@ int main (void)
 		if (rv != HCTRL_RX_DATA_READY)
 			continue;
 		
-		/* RX'd somethin ! */
-		switch (hdr->type)
-		{
-			case ha_bl485_init:
-				seen_host = 1;
-			break;
-			case ha_bl485_boot:
-				bl485_boot_app();
-			break;
-			case ha_bl485_fill_page:
-			{
-				bl485_fill_page_t *fpcmd = (bl485_fill_page_t *) ctx.rxbuf;
-				uint8_t rv = bl485_fill_page (fpcmd);
-				seen_host = 1;
-
-				if (rv != 2)
-					break;
-
-				current_page = fpcmd->page;
-			}	
-			/* fallthrough if rv == 2 */
-
-			case ha_bl485_crc_page:
-				bl485_tx_crc16 (&ctx);
-			break;
-			case ha_bl485_commit_page:
-				boot_program_page (current_page, pdata);
-				bl485_tx_error (&ctx, 0x00);
-				memset (pdata, 0xff, sizeof(pdata));
-			break;
-			#if 0
-			{
-				bl485_fill_page_t *fp = ctx.rxbuf;
-				uint16_t local_crc = 0xffff;
-				uint8_t i;
-				seen_host = 1;
-
-				for (i=0; i<SPM_PAGESIZE; i++)
-				{
-					local_crc = _crc16_update (local_crc, fp->data[i]);
-				}
-
-				if (local_crc != fp->crc16)
-				{
-					bl485_tx_error (&ctx, 0xEC);
-					break;
-				} else
-				{
-					//boot_program_page (fp->page, fp->data);
-					bl485_tx_error (&ctx, 0x00);
-				}
-			}
-			#endif
-			break;
-			default:
-			break;
-		}
 		ctx.expect_len = 0;
 		_homectrl_reset_rxbuf(&ctx);
 	}

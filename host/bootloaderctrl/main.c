@@ -49,8 +49,8 @@ typedef struct
 void hctrl_dump_pkt (uint8_t *buf, size_t len);
 
 
-extern void homectrl_rx_handler_local (uint8_t *rxbuf);
-void homectrl_rx_handler_local (uint8_t *rxbuf)
+extern void homectrl_rx_handler_local (homectrl_ctx_t *ctx);
+void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 {
 	asm volatile ("nop");
 }
@@ -185,6 +185,16 @@ void bl_boot_app (bl_host_ctx_t *hc)
 	homectrl_hdr_t pkt;
 	homectrl_finalize_packet (hc->ctx, &pkt, ha_bl485_boot);
 	bl_tx_packet (hc, (uint8_t *) &pkt, sizeof(pkt));
+}
+
+/* initialize remote bootloader
+ */
+void bl_init_remote (bl_host_ctx_t *hc)
+{
+	homectrl_hdr_t pkt;
+	homectrl_finalize_packet (hc->ctx, &pkt, ha_bl485_init);
+	bl_tx_packet (hc, (uint8_t *) &pkt, sizeof(pkt));
+
 }
 
 void bl_push_page (bl_host_ctx_t *hc)
@@ -338,11 +348,21 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 				hctrl_dump_pkt (buf, len);
 				return - __LINE__;
 			}
+			crc = homectrl_crc_packet ((uint8_t *) di, sizeof(homectrl_pkt_devinfo_t));
+			if (crc != di->hdr.crc)
+			{
+				dbg ("wrong crc! expected %02x, got %02x", crc, di->hdr.crc);
+				bytes_processed = sizeof(homectrl_pkt_devinfo_t);
+				break;
+			}
 			
 			if (di->hdr.id == hc->ctx->my_addr && di->mode == 1)
+			{
+				dbg("target matches - sending init command to let them know the host is here");
 				hc->seen_target = 1;
-
-
+				bl_init_remote(hc);
+	usleep (55000);
+			}
 
 			dbg ("devinfo packet: src %02x, mode %s, version %u.%u, uptime %u hr %um %us, chk: %02x",
 				di->hdr.id,
@@ -354,12 +374,6 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 				di->uptime_s,
 				di->hdr.crc);
 			
-			crc = homectrl_crc_packet ((uint8_t *) di, sizeof(homectrl_pkt_devinfo_t));
-			if (crc != di->hdr.crc)
-			{
-				dbg ("wrong crc! expected %02x, got %02x", crc, di->hdr.crc);
-
-			}
 			bytes_processed = sizeof(homectrl_pkt_devinfo_t);
 
 			usleep (250000);
