@@ -135,7 +135,7 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 		_homectrl_align_rxbuf(ctx);
 		ctx->expect_len = 0;
 	#ifdef HOMECTRL_ON_MCU
-		PORTB ^= _BV(PB5); 
+		//PORTB ^= _BV(PB5); 
 	#endif
 		return HCTRL_RX_DATA_NONE;
 	}

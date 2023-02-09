@@ -200,7 +200,6 @@ void bl_init_remote (bl_host_ctx_t *hc)
 void bl_push_page (bl_host_ctx_t *hc)
 {
 	size_t f_offset = hc->page_size * hc->page_num;
-	size_t bytes_pending = 0;
 	size_t bytes_remaining= 0;
 	int i;
 	bl485_fill_page_t fpcmd;
@@ -267,11 +266,19 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 	int bytes_processed = -1;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) buf;
 	static int e_count = 0;
+	int crc_correct = 0;
+	
+	const char crc_wrong[] = "\033[31mFAIL\033[39m";
+	const char crc_ok[] = "\033[32m ok \033[39m";
+	const char *crc_s = crc_wrong;
+
+	
+	static int expect_len = 0;
 
 	if (len < sizeof(homectrl_hdr_t))
 	{
 		dbg ("not a hctrl message.\n");
-		return - __LINE__;
+		return 1; /* XXX changed 2022-02-09 */
 	}
 
 	if (hdr->pre != HOMECTRL_PREAMBLE)
@@ -279,6 +286,31 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 		dbg ("invalid preamble: %02x %02x %02x %02x.\n", buf[0], buf[1], buf[2], buf[3]);
 		return 1; 
 	}
+	
+	expect_len = homectrl_pktlen (hdr->type, buf);
+
+	if (expect_len != 0 && expect_len <= len)
+	{
+	/* packet complete */
+		uint8_t expect_crc8;
+		expect_crc8 = homectrl_crc_packet (buf, expect_len);
+
+		if (expect_crc8 == hdr->crc)
+		{
+			crc_correct = 1;
+			crc_s = crc_ok;
+		} else
+		{
+			dbg ("CRC8 mismatch: expected %02x, got %02x", expect_crc8, hdr->crc);
+		}
+	} else if (expect_len < len)
+	{
+	/* not yet the expected len */
+		return 0;
+	}
+
+
+
 	switch (hdr->type)
 	{
 		case ha_type_dbg_str:
@@ -286,7 +318,6 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 		{
 			const size_t raw_hdr_size = sizeof(homectrl_pkt_dbg_str_t) - sizeof(((homectrl_pkt_dbg_str_t *) 0)->data);
 			homectrl_pkt_dbg_str_t *hp;
-			int i;
 			char dbg_str[1024];
 
 			if (len < raw_hdr_size)
@@ -317,7 +348,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 
 			if (len < sizeof(homectrl_pkt_dbg_echo_t))
 			{
-				dbg ("received to short echo packet. rxlen = %i\n", len);
+				dbg ("received to short echo packet. rxlen = %zu\n", len);
 				return - __LINE__;
 			}
 			crc = homectrl_crc_packet ((uint8_t *) ec, sizeof(homectrl_pkt_dbg_echo_t));
@@ -344,7 +375,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 
 			if (len < sizeof(homectrl_pkt_devinfo_t))
 			{
-				dbg ("received to short devinfo packet. rxlen = %i, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
+				dbg ("received to short devinfo packet. rxlen = %zu, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
 				hctrl_dump_pkt (buf, len);
 				return - __LINE__;
 			}
@@ -461,7 +492,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 				snprintf (&s[i], 4, "%02x ", buf[k]);
 			}
 
-			dbg ("received unknown packet, totallen %i, proclen %i: %s", len, k+1, s);
+			dbg ("received unknown packet, totallen %zu, proclen %i: %s", len, k+1, s);
 			bytes_processed = 1; /* forward-iterate parent caller by 1 byte, let them attempt another time... */
 		}
 		break;

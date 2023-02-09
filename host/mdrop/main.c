@@ -241,8 +241,10 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 	}
 	
 	expect_len = homectrl_pktlen (hdr->type, buf);
+
 	if (expect_len != 0 && expect_len <= len)
 	{
+	/* packet complete */
 		expect_crc = homectrl_crc_packet (buf, expect_len);
 
 		if (expect_crc == hdr->crc)
@@ -255,7 +257,7 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 		}
 	} else if (expect_len < len)
 	{
-		/* not yet the expected len */
+	/* not yet the expected len */
 		return 0;
 	}
 
