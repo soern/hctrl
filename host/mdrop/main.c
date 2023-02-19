@@ -14,9 +14,9 @@
 	#define MIN(a,b) ((a > b) ? b : a)
 #endif
 
-extern void homectrl_rx_handler_local (uint8_t *rxbuf);
+extern void homectrl_rx_handler_local (homectrl_ctx_t *);
 /* dummy */
-void homectrl_rx_handler_local (uint8_t *rxbuf)
+void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 {
 }
 

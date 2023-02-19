@@ -47,7 +47,7 @@ void _relaisctrl_status_update();
 /* mask of enabled dimmer channels */
 static uint8_t dimmer_channels;
 void _dimmer_update_schedule();
-extern void homectrl_rx_handler_local (uint8_t *rxbuf);
+extern void homectrl_rx_handler_local (homectrl_ctx_t *ctx);
 extern void homectrl_tx_enable();
 extern void homectrl_rx_enable();
 
@@ -248,10 +248,10 @@ void _set_dimmer (uint8_t id, uint8_t new_state, uint8_t cmd_relative, uint8_t c
 	_relaisctrl_status_update();
 }
 
-void homectrl_rx_handler_local (uint8_t *rxbuf)
+void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 {
 	/* not doing checks on packet len, all done in homectrl_rx_handler() from common */
-	homectrl_hdr_t *hdr = (homectrl_hdr_t *) rxbuf;
+	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
 
 	switch (hdr->type)
 	{
@@ -260,7 +260,7 @@ void homectrl_rx_handler_local (uint8_t *rxbuf)
 
 		case ha_type_relais_set:
 		{
-			homectrl_pkt_relaisset_t *cmd = (homectrl_pkt_relaisset_t *) rxbuf;
+			homectrl_pkt_relaisset_t *cmd = (homectrl_pkt_relaisset_t *) ctx->rxbuf;
 
 			if (cmd->r0_do_set != 0x0)
 			{
@@ -275,7 +275,7 @@ void homectrl_rx_handler_local (uint8_t *rxbuf)
 
 		case ha_type_dim_set:
 		{
-			homectrl_pkt_dim_set_t *cmd = (homectrl_pkt_dim_set_t *) rxbuf;
+			homectrl_pkt_dim_set_t *cmd = (homectrl_pkt_dim_set_t *) ctx->rxbuf;
 			_set_dimmer (cmd->id, cmd->dim_value, cmd->dim_relative, cmd->dim_relative_dir);
 		}
 		break;

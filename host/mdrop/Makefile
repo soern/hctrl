@@ -3,8 +3,8 @@ PROJECTNAME = mdrop
 SRC := main.c 
 SRC += ../common/host_crc8.c
 
-LIBS := ../common/
-LIBS += ../../common/
+MODULES := ../common
+MODULES += ../../common
 
 #MODULES += lib/AVR-UART-lib
 -include $(patsubst %, %/module.mk, $(MODULES))

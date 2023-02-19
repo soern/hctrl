@@ -1,13 +1,13 @@
-PROJECTNAME = mdrop
+PROJECTNAME = bootloaderctrl
 
 SRC := main.c 
-SRC += ../common/host_crc8.c
 
-LIBS := ../common/
-LIBS += ../../common/
+LIBS ?= 
+MODULES := ../common
+MODULES += ../../common
 
 #MODULES += lib/AVR-UART-lib
-#-include $(patsubst %, %/module.mk, $(MODULES))
+-include $(patsubst %, %/module.mk, $(MODULES))
 
 
 OBJ := $(patsubst %.c, %.o, $(filter %.c,$(SRC)))

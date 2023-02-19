@@ -205,12 +205,12 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 {
 	switch (in_type)
 	{
-		homectrl_hdr_t *hdr = (homectrl_hdr_t *) pkt;
 	#ifndef IS_BOOTLOADER
 
 		case ha_type_dbg:
 		case ha_type_dbg_str:
 		{
+			homectrl_hdr_t *hdr = (homectrl_hdr_t *) pkt;
 			uint8_t p_len = _HA_HDR_SIZE(homectrl_pkt_dbg_t);
 			p_len += ((homectrl_pkt_dbg_t *) hdr)->len;
 			return p_len;
