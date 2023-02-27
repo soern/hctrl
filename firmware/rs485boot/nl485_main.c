@@ -43,6 +43,9 @@ uint16_t current_page = 0;
 
 uint8_t bl485_fill_page (bl485_fill_page_t *fp);
 static void bl485_boot_app (void);
+void bl485_tx_crc16 (homectrl_ctx_t *ctx);
+void boot_program_page (uint16_t in_page, uint8_t *buf);
+void bl485_tx_error (homectrl_ctx_t *ctx, uint8_t ecode);
 
 void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 {
@@ -76,7 +79,7 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 		case ha_bl485_commit_page:
 			boot_program_page (current_page, pdata);
 			bl485_tx_error (ctx, 0x00);
-			memset (pdata, 0xff, sizeof(pdata));
+			//memset (pdata, 0xff, sizeof(pdata));
 		break;
 		#if 0
 		{
@@ -126,7 +129,13 @@ void boot_program_page (uint16_t in_page, uint8_t *buf)
 	sreg = SREG;
 	cli();
 
+#if 1
+	page = 0;
+	for (i=0; i<in_page; i++)
+		page += SPM_PAGESIZE;
+#else
 	page *= SPM_PAGESIZE;
+#endif
 
 	eeprom_busy_wait ();
 
@@ -137,6 +146,8 @@ void boot_program_page (uint16_t in_page, uint8_t *buf)
 	{
 		boot_page_fill (page + i, *((uint16_t *) (buf + i)));
 	}
+	
+	eeprom_busy_wait ();
 
 	boot_page_write (page);     // Store buffer in flash page.
 	boot_spm_busy_wait();       // Wait until the memory is written.
@@ -255,13 +266,12 @@ int main (void)
 	homectrl_init (&ctx);
 	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
 
-
 	time_init();
 	time_last_s = time_get_s();
 	sei();
 	
 	homectrl_tx_devinfo (&ctx, 1, time_get_s(), time_get_m(), time_get_uptime_h());
-	
+
 
 	while (2)
 	{

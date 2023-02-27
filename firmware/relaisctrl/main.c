@@ -555,7 +555,7 @@ int main(void)
 	while(23)
 	{
 		homectrl_rx_handler(&ctx);
-		_relaisctrl_status_tx(&ctx);
+		_status_task(&ctx);
 		wdt_reset();
 	}
 }

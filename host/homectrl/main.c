@@ -42,11 +42,27 @@ static type2enum_t t2e[] = {
 	{"invalid", ha_type_invalid}	
 };
 
-
-extern void homectrl_rx_handler_local (uint8_t *rxbuf);
+void dump_packet (int len, uint8_t *pkt);
+extern void homectrl_rx_handler_local (homectrl_ctx_t *ctx);
 /* dummy */
-void homectrl_rx_handler_local (uint8_t *rxbuf)
+void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 {
+	int i;
+	const int idx_max = (sizeof(t2e) / sizeof(type2enum_t)) -1;
+	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
+	
+	/* search for a matching type */
+	for (i=0; i<idx_max; i++)
+	{
+		if (hdr->type == t2e[i].type)
+		{
+			break;
+		}
+	}
+
+	printf ("\e[1;%im%20s\t\e[m, id: %02x  ", 30+(i%6), t2e[i].namestr, hdr->id);
+	dump_packet (homectrl_pktlen(hdr->type, ctx->rxbuf), ctx->rxbuf);
+	printf ("\n");
 }
 
 /* debug output */
@@ -59,6 +75,42 @@ typedef struct
 	uint8_t event;
 	uint8_t serial;
 } swctrl_state_t;
+
+void print_iface_attribs (int fd)
+{
+	static struct termios prev_tty;
+	static int init_done = 0;
+	struct termios tty;
+
+	tcgetattr (fd, &tty);
+	
+	
+	if (!init_done)
+	{
+		init_done = 1;
+		memcpy (&prev_tty, &tty, sizeof(struct termios));
+		return;
+	}
+
+	if (memcmp(&prev_tty, &tty, sizeof(struct termios)) == 0)
+		return;
+	
+	printf ("new iface attribs: \n"
+		"  c_iflag: %08x\n"
+		"  c_oflag: %08x\n"
+		"  c_cflag: %08x\n"
+		"  c_lflag: %08x\n",
+		tty.c_iflag, tty.c_oflag, tty.c_cflag, tty.c_lflag);
+
+	printf ("previous attribs:\n"
+		"  c_iflag: %08x\n"
+		"  c_oflag: %08x\n"
+		"  c_cflag: %08x\n"
+		"  c_lflag: %08x\n",
+		prev_tty.c_iflag, prev_tty.c_oflag, prev_tty.c_cflag, prev_tty.c_lflag);
+
+	memcpy (&prev_tty, &tty, sizeof(struct termios));
+}
 
 int set_interface_attribs (int fd, int speed, int parity)
 {
@@ -76,6 +128,7 @@ int set_interface_attribs (int fd, int speed, int parity)
 	// disable IGNBRK for mismatched speed tests; otherwise receive break
 	// as \000 chars
 	tty.c_iflag &= ~IGNBRK;         // disable break processing
+	tty.c_iflag = 0x0000;         // disable break processing
 	tty.c_lflag = 0;                // no signaling chars, no echo,
 	// no canonical processing
 	tty.c_oflag = 0;                // no remapping, no delays
@@ -90,6 +143,7 @@ int set_interface_attribs (int fd, int speed, int parity)
 	tty.c_cflag |= parity;
 	tty.c_cflag &= ~CSTOPB;
 	tty.c_cflag &= ~CRTSCTS;
+	tty.c_cflag |= CRTSCTS;   /* HW flow control */
 
 	if (tcsetattr (fd, TCSANOW, &tty) != 0)
 	{
@@ -146,7 +200,8 @@ void print_help(char *av[])
 		"\t-D             do a dry run\n"
 		"\t-n <repeat>    emit the same transmission multiple times\n"
 		"\t-p <portname>  set the serial port name\n"
-		"\t-t <type>      packet type - hex or str. -t ? gives a list.\n",
+		"\t-t <type>      packet type - hex or str. -t ? gives a list.\n"
+		"\t-m             dump mode - keep running and dump packets\n",
 		av[0]);
 }
 
@@ -212,13 +267,16 @@ int main (int ac, char *av[])
 	uint8_t *pkt_data = pkt->data;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) pkt;
 	size_t pkt_len = sizeof(homectrl_hdr_t);
-	int dryrun = 0;
+	int dryrun = 0, dump_mode = 1;
 	
 	assert (pkt != NULL);
 	/* serial port default */
 	strcpy (portname, "/dev/ttyUSB0");
+
+	homectrl_init (&ctx);
+	ctx.my_addr = 0xff;
 	
-	while ((opt = getopt(ac, av, "a:d:Dh:n:p:t:r:")) != -1)
+	while ((opt = getopt(ac, av, "a:d:Dh:n:p:t:r:m")) != -1)
 	{
 		switch (opt)
 		{
@@ -332,6 +390,9 @@ int main (int ac, char *av[])
 					hdr->type = 0xff & tmp;
 				}
 			break;
+			case 'm':
+				dump_mode = 1;
+			break;
 			case 'h':
 			default:
 				printf ("opt: %c, optarg: %s\n", opt, optarg);
@@ -346,10 +407,10 @@ int main (int ac, char *av[])
 
 	if (homectrl_pktlen(hdr->type, (uint8_t *) pkt) != pkt_len)
 	{
-		printf ("packet size mismatch. packet type %02x should be %i bytes long, but have %i bytes\n",
+		printf ("packet size mismatch. packet type %02x should be %u bytes long, but have %zi bytes\n",
 			hdr->type, homectrl_pktlen(hdr->type, (uint8_t *) pkt), pkt_len);
 	}
-	dump_packet (4, pkt);
+	dump_packet (4, pkt_data);
 	if (!dryrun)
 	{
 
@@ -363,15 +424,40 @@ int main (int ac, char *av[])
 		}
 		
 		set_interface_attribs (fd, B57600, 0);  // set speed to 57600bps, 8n1 (no parity)
+		
+		if (dump_mode)
+		{
+			int bpos = 0;
 
-		printf ("sending packet: ");
-		dump_packet (pkt_len, (uint8_t *) pkt);
-		printf ("\n");
+			while (1)
+			{
+				int rv = read(fd, &ctx.rxbuf[bpos], sizeof(ctx.rxbuf) - bpos);
+				uint8_t rv2 = homectrl_rx_handler (&ctx);
+				//printf("rx: %i, %u, rbl: %u, el: %u\n", rv, rv2, ctx.rxbuf_len, ctx.expect_len);
 
-		for (i=0; i<n_tx; i++)
-			write (fd, pkt, pkt_len);
+				if (ctx.rxbuf_len > 0 && rv2 == HCTRL_RX_DATA_READY)
+				{
+					bpos += ctx.rxbuf_len;
+					assert (bpos < sizeof(ctx.rxbuf));
+				} else
+				{
+					bpos = 0;
+				}
+				print_iface_attribs (fd);
 
-		usleep ((3 + 25) * 100 * sizeof(pkt));             // sleep enough to transmit the 7 plus
+			}
+			
+		} else
+		{
+			printf ("sending packet: ");
+			dump_packet (pkt_len, (uint8_t *) pkt);
+			printf ("\n");
+
+			for (i=0; i<n_tx; i++)
+				write (fd, pkt, pkt_len);
+
+			usleep ((3 + 25) * 100 * sizeof(pkt));             // sleep enough to transmit the 7 plus
+		}
 	} else
 	{
 		dbg ("doing dummy tx");

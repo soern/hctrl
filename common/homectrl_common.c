@@ -97,20 +97,26 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	}
 
 	if (ctx->rxbuf_len < sizeof(homectrl_hdr_t))
+	{
 		return HCTRL_RX_DATA_NONE; /* not there yet... */
+	}
 	
 	if (ctx->expect_len > 0 && ctx->rxbuf_len < ctx->expect_len)
+	{
 		return HCTRL_RX_DATA_NONE; /* expecting something, but not there yet */
+	}
 		
 	/* if we came here, we have a somewhat valid header, or something that looks like it
 	 *  ...but may not have a full packet yet */
 	
 	if (ctx->expect_len == 0)
 	{
+	#if HOMECTRL_ON_MCU
 		if (hdr->id != ctx->my_addr)
+	#else
+		if (hdr->id != ctx->my_addr && ctx->my_addr != 0xff)
+	#endif
 		{
-			_homectrl_align_rxbuf(ctx);
-
 			return HCTRL_RX_DATA_NONE;
 		}
 
@@ -125,18 +131,23 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	}
 
 	if (ctx->expect_len > ctx->rxbuf_len)
+	{
 		return HCTRL_RX_DATA_NONE;
+	}
 	
 	/* expect_len <= rxbuf_len ==> fully received */
 
 	pkt_crc = homectrl_crc_packet (ctx->rxbuf, ctx->expect_len);
 	if (hdr->crc != pkt_crc)
 	{
-		_homectrl_align_rxbuf(ctx);
-		ctx->expect_len = 0;
 	#ifdef HOMECTRL_ON_MCU
 		//PORTB ^= _BV(PB5); 
+	#else
+		printf ("CRC error: expected %02x, got %02x [%02x %02x %02x %02x %02x %02x]\n", pkt_crc, hdr->crc,
+			ctx->rxbuf[0], ctx->rxbuf[1], ctx->rxbuf[2], ctx->rxbuf[3], ctx->rxbuf[4], ctx->rxbuf[5]);
 	#endif
+		_homectrl_align_rxbuf(ctx);
+		ctx->expect_len = 0;
 		return HCTRL_RX_DATA_NONE;
 	}
 	
@@ -148,7 +159,6 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 			homectrl_echo_packet (ctx);
 		break;
 	#ifdef HOMECTRL_ON_MCU
-		#ifndef IS_BOOTLOADER
 		case ha_type_ctrl_rst:
 		{
 			/* do nothing if compiled for the bootloader */
@@ -164,15 +174,8 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 			while(23) asm volatile ("nop");
 		}
 		break;
-		#endif
 	#endif
 		default:
-		/*
-		// XXX: below test doesn't actually work as intended...
-		#ifndef homectrl_rx_handler_local
-			#error homectrl_rx_handler_local() not defined
-		#endif
-		*/
 			homectrl_rx_handler_local (ctx);
 			_homectrl_align_rxbuf(ctx);
 			return HCTRL_RX_DATA_READY; /* let it be handled by calling function */ 
@@ -293,7 +296,7 @@ void homectrl_finalize_packet (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr, homectr
 		return;
 	}
 #if HOMECTRL_ON_MCU
-	hdr->id = eeprom_read_byte (HOMECTRL_EEP_ADDR);
+	hdr->id = ctx->my_addr; //eeprom_read_byte (HOMECTRL_EEP_ADDR);
 #endif
 	hdr->crc = homectrl_crc_packet ((uint8_t *) hdr, p_len);
 }
@@ -321,12 +324,13 @@ void homectrl_tx_packet (uint8_t *data, uint8_t len)
 	uint8_t i;
 	
 	homectrl_tx_enable();
-	//_delay_us(500);
-	_delay_ms(5);
+	_delay_us(30);
 	for (i=0; i<len; i++)
 		uart_putc (data[i]);
-	
-	_delay_ms(8); /* XXX this is crude. it should be disabled after the transmission actually ends */
+
+	/* conservative delay: 17us/bit -> add 200us per Byte */
+	for (i=0; i<len; i++)
+		_delay_us(200); 
 	homectrl_rx_enable();
 #endif
 }

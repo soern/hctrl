@@ -24,6 +24,7 @@
 
 #if HOMECTRL_ON_HOST
 	#include <host_crc8.h>
+	#include <stdio.h>
 #endif
 
 #pragma once

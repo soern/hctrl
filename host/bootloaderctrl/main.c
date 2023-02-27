@@ -66,7 +66,8 @@ int set_interface_attribs (int serial_fd, int speed, int parity)
 	tty.c_cflag = (tty.c_cflag & ~CSIZE) | CS8;     // 8-bit chars
 	// disable IGNBRK for mismatched speed tests; otherwise receive break
 	// as \000 chars
-	tty.c_iflag &= ~IGNBRK;         // disable break processing
+	//tty.c_iflag &= ~IGNBRK;         // disable break processing
+	tty.c_iflag = 0x0000;
 	tty.c_lflag = 0;                // no signaling chars, no echo,
 	// no canonical processing
 	tty.c_oflag = 0;                // no remapping, no delays
@@ -152,6 +153,8 @@ void bl_tx_packet (bl_host_ctx_t *hc, uint8_t *txdata, size_t len)
 void bl_request_crc (bl_host_ctx_t *hc)
 {
 	bl485_crc_page_t pkt;
+
+	dbg ("expected crc: %04x", hc->expect_crc16);
 
 	pkt.crc16 = hc->expect_crc16;
 	homectrl_finalize_packet (hc->ctx, (homectrl_hdr_t *) &pkt, ha_bl485_crc_page);
@@ -292,6 +295,8 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 		} else
 		{
 			dbg ("CRC8 mismatch: expected %02x, got %02x", expect_crc8, hdr->crc);
+			hctrl_dump_pkt (buf, expect_len);
+			return 1;
 		}
 	} else if (expect_len < len)
 	{
@@ -400,7 +405,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			usleep (250000);
 
 			bl_push_page (hc);
-			//bl_request_crc (hc);
+			bl_request_crc (hc);
 		}
 		break;
 
@@ -451,7 +456,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			if (pkt->crc16 == hc->expect_crc16)
 			{
 				dbg("CRC OK");
-				usleep(105000);
+				usleep(145000);
 				bl_commit_page (hc);
 				usleep(555000);
 				e_count = 0;
@@ -545,6 +550,7 @@ int homectrl_host_serial_init (bl_host_ctx_t *hc, char *portname)
 	}
 
 	set_interface_attribs (hc->serial_fd, B57600, 0);  // set speed, 8n1
+	//set_interface_attribs (hc->serial_fd, B9600, 0);  // set speed, 8n1
 	return 0;
 }
 
@@ -618,7 +624,10 @@ int main (int ac, char *av[])
 				break;
 			}
 			if (hc.page_num * hc.page_size >= hc.file_size)
+			{
+				dbg("page num exceeds file size");
 				return 0;
+			}
 			if (bpos > rv)
 			{
 				/* note: this is will increase bpos in case rv is negative */
