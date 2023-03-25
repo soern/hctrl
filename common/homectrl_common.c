@@ -21,6 +21,31 @@ void _homectrl_reset_rxbuf (homectrl_ctx_t *ctx)
 	ctx->rxbuf_len = 0;
 }
 
+/* remove <len> bytes from rxbuf and adjust state accordingly
+ */
+void homectrl_clear_packet (homectrl_ctx_t *ctx, uint8_t len)
+{
+	uint8_t i, d;
+
+	if (len == 0)
+		return;
+
+	if (ctx->rxbuf_len <= len)
+	{
+		_homectrl_reset_rxbuf(ctx);
+		return;
+	}
+	
+	d = ctx->rxbuf_len - len;
+
+	for (i=0; i<d; i++)
+	{
+		ctx->rxbuf[i] = ctx->rxbuf[d+i];
+	}
+
+	ctx->rxbuf_len = d;
+}
+
 
 /* an attempt to recover from a garbled buffer:
  *
@@ -177,7 +202,8 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	#endif
 		default:
 			homectrl_rx_handler_local (ctx);
-			_homectrl_align_rxbuf(ctx);
+			//_homectrl_align_rxbuf(ctx);
+			homectrl_clear_packet (ctx, ctx->expect_len);
 			return HCTRL_RX_DATA_READY; /* let it be handled by calling function */ 
 	}
 

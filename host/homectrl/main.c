@@ -50,6 +50,11 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 	int i;
 	const int idx_max = (sizeof(t2e) / sizeof(type2enum_t)) -1;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
+	uint8_t plen = homectrl_pktlen(hdr->type, ctx->rxbuf);
+
+
+	if (ctx->rxbuf_len == 0)
+		return;
 	
 	/* search for a matching type */
 	for (i=0; i<idx_max; i++)
@@ -61,7 +66,7 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 	}
 
 	printf ("\e[1;%im%20s\t\e[m, id: %02x  ", 30+(i%6), t2e[i].namestr, hdr->id);
-	dump_packet (homectrl_pktlen(hdr->type, ctx->rxbuf), ctx->rxbuf);
+	dump_packet (plen, ctx->rxbuf);
 	printf ("\n");
 }
 
@@ -143,7 +148,6 @@ int set_interface_attribs (int fd, int speed, int parity)
 	tty.c_cflag |= parity;
 	tty.c_cflag &= ~CSTOPB;
 	tty.c_cflag &= ~CRTSCTS;
-	tty.c_cflag |= CRTSCTS;   /* HW flow control */
 
 	if (tcsetattr (fd, TCSANOW, &tty) != 0)
 	{
@@ -267,7 +271,7 @@ int main (int ac, char *av[])
 	uint8_t *pkt_data = pkt->data;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) pkt;
 	size_t pkt_len = sizeof(homectrl_hdr_t);
-	int dryrun = 0, dump_mode = 1;
+	int dryrun = 0, dump_mode = 0;
 	
 	assert (pkt != NULL);
 	/* serial port default */
@@ -428,12 +432,20 @@ int main (int ac, char *av[])
 		if (dump_mode)
 		{
 			int bpos = 0;
+			printf ("dump mode\n");
 
 			while (1)
 			{
 				int rv = read(fd, &ctx.rxbuf[bpos], sizeof(ctx.rxbuf) - bpos);
-				uint8_t rv2 = homectrl_rx_handler (&ctx);
+				uint8_t rv2;
+				
+				if (rv > 0)
+				{
+					rv2 = homectrl_rx_handler (&ctx);
+				}
 				//printf("rx: %i, %u, rbl: %u, el: %u\n", rv, rv2, ctx.rxbuf_len, ctx.expect_len);
+
+				#if 0
 
 				if (ctx.rxbuf_len > 0 && rv2 == HCTRL_RX_DATA_READY)
 				{
@@ -443,20 +455,27 @@ int main (int ac, char *av[])
 				{
 					bpos = 0;
 				}
+				#endif
 				print_iface_attribs (fd);
 
 			}
 			
 		} else
 		{
-			printf ("sending packet: ");
-			dump_packet (pkt_len, (uint8_t *) pkt);
-			printf ("\n");
 
 			for (i=0; i<n_tx; i++)
-				write (fd, pkt, pkt_len);
+			{
+				ssize_t wrv = write (fd, pkt, pkt_len);
 
-			usleep ((3 + 25) * 100 * sizeof(pkt));             // sleep enough to transmit the 7 plus
+				printf ("sending packet: ");
+				dump_packet (pkt_len, (uint8_t *) pkt);
+				printf ("\n");
+
+				if (wrv != pkt_len)
+					printf ("write returned %zi\n", wrv);
+
+				usleep ((3 + 25) * 1000 * pkt_len);
+			}
 		}
 	} else
 	{

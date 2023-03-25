@@ -48,6 +48,7 @@ void homectrl_init (homectrl_ctx_t *ctx);
 void _homectrl_reset_rxbuf (homectrl_ctx_t *ctx);
 void _homectrl_align_rxbuf (homectrl_ctx_t *ctx);
 uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx);
+void homectrl_clear_packet (homectrl_ctx_t *ctx, uint8_t len);
 
 /* @brief returns full packet length from dynamic and static length packets */
 uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt);
