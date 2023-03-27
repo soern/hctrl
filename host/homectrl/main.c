@@ -9,6 +9,7 @@
 #include "../../common/homectrl_common.h"
 #include "../common/debug.h"
 #include <host_crc8.h>
+#include <time.h>
 
 #ifndef MIN
 	#define MIN(a,b) ((a > b) ? b : a)
@@ -274,6 +275,8 @@ int main (int ac, char *av[])
 	int dryrun = 0, dump_mode = 0;
 	
 	assert (pkt != NULL);
+
+	memset (pkt, 0x00, sizeof(homectrl_hdr_t) + 256);
 	/* serial port default */
 	strcpy (portname, "/dev/ttyUSB0");
 
@@ -346,9 +349,9 @@ int main (int ac, char *av[])
 			break;
 			case 'r':
 			{
-				#if 0
 				int relais_id, onoff;
 				static int relais_idx = 0;
+				homectrl_pkt_relaisset_t *rpkt = pkt;
 
 				if (ac < optind-2)
 				{
@@ -358,10 +361,11 @@ int main (int ac, char *av[])
 
 				relais_id = atoi(optarg);
 
-				if (0 == strcasecmp(av[optind], "on") || 0 == atoi(optarg))
+
+				if (0 == strcasecmp(av[optind], "on") || 0 == atoi(av[optind]))
 				{
 					onoff = 0;
-				} else if (0 == strcasecmp(av[optind], "off") || 1 == atoi(optarg))
+				} else if (0 == strcasecmp(av[optind], "off") || 1 == atoi(av[optind]))
 				{
 					onoff = 1;
 				} else
@@ -370,11 +374,28 @@ int main (int ac, char *av[])
 					break;
 				}
 
-				dbg("optarg %i, ac %i\n", optind, ac);
-				dbg("r called with opt: %s %i %s .... ", optarg, optind, av[optind]);
+				/* relais packet */
+				rpkt->ser = ((uint8_t) (time(NULL) ^ hdr->id) & 0xff);
+
+				dbg ("setting relais #%i id %i to %i", relais_idx, relais_id, onoff);
+				if (relais_idx == 0)
+				{
+					rpkt->id0 = relais_id;
+					rpkt->r0_cmd = onoff;
+					rpkt->r0_do_set = 1;
+				} else
+				{
+					rpkt->id1 = relais_id;
+					rpkt->r1_cmd = onoff;
+					rpkt->r1_do_set = 1;
+				}
+
+				pkt_len = sizeof(homectrl_pkt_relaisset_t);
+
+				hdr->type = ha_type_relais_set;
+				
 				optind++;
-				relaisidx++;
-				#endif
+				relais_idx++;
 			}
 			break;
 			case 't':
