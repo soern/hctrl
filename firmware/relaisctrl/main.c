@@ -360,10 +360,15 @@ void _status_task(homectrl_ctx_t *ctx)
 
 void _dimmer_init()
 {
-	// TBD: use timer 1...
+	/* using mode 6: fast pwm, 9b
+	 */
+
 	TCCR1A = _BV(WGM11); /* mode 6: fast pwm, 9b, no pin toggles */
 	TCCR1B = _BV(WGM12) | _BV(CS11) | _BV(CS10); /* mode 6, clk / 64 */
-	TCCR1C = 0x00;
+	TCCR1C = 0x00; /* no output compares */
+
+	/* interrupt */
+	TIMSK1 = _BV(OCIE1A);
 }
 
 /* set actual value for dimmer channel output */
@@ -538,6 +543,9 @@ int main(void)
 
 	homectrl_init(&ctx);
 	wdt_enable (WDTO_2S);
+
+	_dimmer_init();
+
 	
 	sei();
 
