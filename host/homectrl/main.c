@@ -206,7 +206,9 @@ void print_help(char *av[])
 		"\t-n <repeat>    emit the same transmission multiple times\n"
 		"\t-p <portname>  set the serial port name\n"
 		"\t-t <type>      packet type - hex or str. -t ? gives a list.\n"
-		"\t-m             dump mode - keep running and dump packets\n",
+		"\t-m             dump mode - keep running and dump packets\n"
+		"\r-r <id> <0,1>  set relais <id> on or off\n"
+		"\r-f <id> <val>  dim <id> absolute or relative. use +/- prefix for relative dimming\n",
 		av[0]);
 }
 
@@ -283,7 +285,7 @@ int main (int ac, char *av[])
 	homectrl_init (&ctx);
 	ctx.my_addr = 0xff;
 	
-	while ((opt = getopt(ac, av, "a:d:Dh:n:p:t:r:m")) != -1)
+	while ((opt = getopt(ac, av, "a:d:Dh:n:p:t:r:mf:")) != -1)
 	{
 		switch (opt)
 		{
@@ -351,11 +353,11 @@ int main (int ac, char *av[])
 			{
 				int relais_id, onoff;
 				static int relais_idx = 0;
-				homectrl_pkt_relaisset_t *rpkt = pkt;
+				homectrl_pkt_relaisset_t *rpkt = (homectrl_pkt_relaisset_t *) pkt;
 
 				if (ac < optind-2)
 				{
-					dbg ("fooooooooo");
+					err("not enough arguments for relais command. need <id> and <value>");
 					break;
 				}
 
@@ -374,7 +376,7 @@ int main (int ac, char *av[])
 					break;
 				}
 
-				/* relais packet */
+				/* random serial */
 				rpkt->ser = ((uint8_t) (time(NULL) ^ hdr->id) & 0xff);
 
 				dbg ("setting relais #%i id %i to %i", relais_idx, relais_id, onoff);
@@ -396,6 +398,57 @@ int main (int ac, char *av[])
 				
 				optind++;
 				relais_idx++;
+			}
+			break;
+			case 'f':
+			{
+				homectrl_pkt_dim_set_t *dpkt = (homectrl_pkt_dim_set_t *) pkt;
+				int dim_channel = -1;
+				int dim_value = -1;
+
+				if (ac < optind-2)
+				{
+					err("not enough values for dimming command. need <id> and <value>");
+					break;
+				}
+				
+				/* random serial */
+				//dpkt->ser = ((uint8_t) (time(NULL) ^ hdr->id) & 0xff);
+
+				dim_channel = atoi(optarg);
+				if (dim_channel >= 32 || dim_channel < 0)
+				{
+					err("invalid dimmer channel");
+					break;
+				}
+				
+				if (av[optind][0] == '-')
+				{
+					dbg("relative -");
+					dpkt->dim_relative = 1;
+					dpkt->dim_relative_dir = 1;
+				} else if (av[optind][0] == '+')
+				{
+					dbg("relative +");
+					dpkt->dim_relative = 1;
+					dpkt->dim_relative_dir = 0;
+				} else
+				{
+					dbg("absolute");
+					dpkt->dim_relative = 0;
+				}
+
+				dim_value = abs(atoi(av[optind]));
+				if (dim_value < 0 || dim_value > 100)
+				{
+					err("dim value out of bounds");
+					break;
+				}
+
+				dpkt->dim_value = dim_value;
+				pkt_len = sizeof(homectrl_pkt_dim_set_t);
+				hdr->type = ha_type_dim_set;
+				optind++;
 			}
 			break;
 			case 't':
@@ -458,11 +511,10 @@ int main (int ac, char *av[])
 			while (1)
 			{
 				int rv = read(fd, &ctx.rxbuf[bpos], sizeof(ctx.rxbuf) - bpos);
-				uint8_t rv2;
 				
 				if (rv > 0)
 				{
-					rv2 = homectrl_rx_handler (&ctx);
+					homectrl_rx_handler (&ctx);
 				}
 				//printf("rx: %i, %u, rbl: %u, el: %u\n", rv, rv2, ctx.rxbuf_len, ctx.expect_len);
 
