@@ -7,7 +7,7 @@ FW_VER_MAJOR := 0
 BL_TIMEOUT_S := 10
 
 SRC := nl485_main.c 
-SRC += time.c
+# SRC += time.c
 
 
 # MODULES := extlib/light_ws2812/light_ws2812_AVR/Light_WS2812
@@ -17,6 +17,7 @@ LIBS :=
 
 MODULES := ../../common 
 MODULES += ../lib/uart
+MODULES += ../common
 -include $(patsubst %, %/module.mk, $(MODULES))
 
 
