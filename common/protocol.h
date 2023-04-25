@@ -130,8 +130,6 @@ typedef struct
 	dim_stat4_t dim_stat;         /* dim status */
 } homectrl_pkt_relais_stat_t;
 
-/*** relais ctrl: REVIEW below additions from Q1/2022 - not yet used ***/
-
 /* pin association */
 typedef struct rctrl_pin_assoc_s
 {

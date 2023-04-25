@@ -1,3 +1,23 @@
+/* Copyright (C) 2023 Sören Heisrath <forename at surname dot org>
+ * This file is part of the homectrl system.
+ *
+ * The homectrl system is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * The homectrl system is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with the homectrl system; if not, see
+ * <https://www.gnu.org/licenses/>.
+ *
+ * homectrl.c - commandline utility to control and debug homectrl devices
+ */
+
 #include <errno.h>
 #include <fcntl.h> 
 #include <string.h>
@@ -65,10 +85,38 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 			break;
 		}
 	}
-
+	
 	printf ("\e[1;%im%20s\t\e[m, id: %02x  ", 30+(i%6), t2e[i].namestr, hdr->id);
 	dump_packet (plen, ctx->rxbuf);
+
+	switch (hdr->type)
+	{
+		case ha_type_relais_stat:
+		{
+			homectrl_pkt_relais_stat_t *rsp = (homectrl_pkt_relais_stat_t *) ctx->rxbuf;
+			char rstat_str[sizeof(rsp->relais_stat) * 9];
+			int k, idx, msk;
+
+
+			for (k=0; k<sizeof(rstat_str)*8; k++)
+			{
+				idx = k + k/8;
+				msk = 0x01 << (k % 8);
+				
+				rstat_str[8*(k/8)] = ' '; // does this go through?
+				rstat_str[idx] = (rsp->relais_stat[idx] & msk) ? '_' : 'X';
+			}
+			rstat_str[sizeof(rstat_str)-1] = '\0';
+			printf (" relais: %s dim: %u %u %u %u\n",
+				rstat_str, rsp->dim_stat[0], rsp->dim_stat[1], rsp->dim_stat[2], rsp->dim_stat[3] 
+				);
+		}
+		break;
+		default:
+		break;
+	}
 	printf ("\n");
+
 }
 
 /* debug output */
@@ -208,7 +256,7 @@ void print_help(char *av[])
 		"\t-t <type>      packet type - hex or str. -t ? gives a list.\n"
 		"\t-m             dump mode - keep running and dump packets\n"
 		"\r-r <id> <0,1>  set relais <id> on or off\n"
-		"\r-f <id> <val>  dim <id> absolute or relative. use +/- prefix for relative dimming\n",
+		"\r-f <id> <val>  fade / dim <id> absolute or relative. use +/- prefix for relative dimming\n",
 		av[0]);
 }
 
@@ -238,6 +286,7 @@ homectrl_type_e hctrl_type_from_string (const char *str)
 void dump_packet (int len, uint8_t *pkt)
 {
 	int i;
+
 
 	for (i=0; i<len; i++)
 		printf ("%02x%c", ((uint8_t *) pkt)[i],
