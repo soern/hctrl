@@ -1,4 +1,4 @@
-/* Copyright (C) 2020-2023 Sören Heisrath <forename at surname dot org>
+/* Copyright (C) 2022-2023 Sören Heisrath <forename at surname dot org>
  * This file is part of the homectrl system.
  *
  * The homectrl system is free software; you can redistribute it and/or
