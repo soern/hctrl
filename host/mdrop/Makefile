@@ -1,6 +1,6 @@
 PROJECTNAME = mdrop
 
-SRC := main.c 
+SRC := mdrop.c 
 SRC += ../common/host_crc8.c
 
 MODULES := ../common
