@@ -85,7 +85,6 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 			break;
 		}
 	}
-	
 	printf ("\e[1;%im%20s\t\e[m, id: %02x  ", 30+(i%6), t2e[i].namestr, hdr->id);
 	dump_packet (plen, ctx->rxbuf);
 
@@ -93,8 +92,10 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 	{
 		case ha_type_relais_stat:
 		{
+		#if 0
+		# BROKEN / SEGFAULT
 			homectrl_pkt_relais_stat_t *rsp = (homectrl_pkt_relais_stat_t *) ctx->rxbuf;
-			char rstat_str[sizeof(rsp->relais_stat) * 9];
+			char rstat_str[sizeof(rsp->relais_stat) * 9 + 1];
 			int k, idx, msk;
 
 
@@ -110,6 +111,7 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 			printf (" relais: %s dim: %u %u %u %u\n",
 				rstat_str, rsp->dim_stat[0], rsp->dim_stat[1], rsp->dim_stat[2], rsp->dim_stat[3] 
 				);
+		#endif
 		}
 		break;
 		default:
@@ -239,8 +241,9 @@ void hctrl_dump_pkt (uint8_t *buf, size_t len)
 
 	for (i=0; i*3<sizeof(pstr) && i<len; i++)
 	{
-		sprintf (&pstr[i*3], "%02x ", buf[i]);
+		sprintf (&(pstr[i*3]), "%02x ", buf[i]);
 	}
+
 	dbg ("packet dump: %s", pstr);
 }
 
@@ -255,8 +258,8 @@ void print_help(char *av[])
 		"\t-p <portname>  set the serial port name\n"
 		"\t-t <type>      packet type - hex or str. -t ? gives a list.\n"
 		"\t-m             dump mode - keep running and dump packets\n"
-		"\r-r <id> <0,1>  set relais <id> on or off\n"
-		"\r-f <id> <val>  fade / dim <id> absolute or relative. use +/- prefix for relative dimming\n",
+		"\t-r <id> <0,1>  set relais <id> on or off\n"
+		"\t-f <id> <val>  fade / dim <id> absolute or relative. use +/- prefix for relative dimming\n",
 		av[0]);
 }
 
@@ -289,8 +292,10 @@ void dump_packet (int len, uint8_t *pkt)
 
 
 	for (i=0; i<len; i++)
-		printf ("%02x%c", ((uint8_t *) pkt)[i],
+	{
+		printf ("%02x%c", pkt[i],
 			(i == len-1) ? ']' : ',');
+	}
 }
 
 void dummy_tx (homectrl_generic_pkt_t *pkt)
@@ -470,6 +475,7 @@ int main (int ac, char *av[])
 					err("invalid dimmer channel");
 					break;
 				}
+				dpkt->id = dim_channel;
 				
 				if (av[optind][0] == '-')
 				{

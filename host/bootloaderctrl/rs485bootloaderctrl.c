@@ -242,7 +242,7 @@ void bl_push_page (bl_host_ctx_t *hc)
 
 	for (hc->page_offset = 0; hc->page_offset < hc->page_size; hc->page_offset += sizeof(fpcmd.data))
 	{
-		usleep (5000);
+		usleep (500);
 		bytes_remaining = hc->file_size - f_offset;
 		if (bytes_remaining > max_tx_bytes)
 			bytes_remaining = max_tx_bytes;
@@ -259,10 +259,10 @@ void bl_push_page (bl_host_ctx_t *hc)
 		assert (fpcmd.hdr.crc == homectrl_crc_packet ((uint8_t *) &fpcmd, sizeof(fpcmd)));
 		
 		bl_tx_packet (hc, (uint8_t *) &fpcmd, sizeof(fpcmd));
-		usleep (5000);
+		usleep (500);
 	}
 	hc->mystate = state_expect_crc;
-	usleep (55000);
+	usleep (550);
 	
 }
 
