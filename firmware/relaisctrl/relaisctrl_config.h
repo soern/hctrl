@@ -7,5 +7,14 @@
 	#define HOMECTRL_TX_INTERVAL_P1 131
 #endif
 
+#ifndef HOMECTRL_TX_INTERVAL_P2
+	#define HOMECTRL_TX_INTERVAL_P2 173
+#endif
+
+#ifndef HOMECTRL_TX_INTERVAL_P3
+	#define HOMECTRL_TX_INTERVAL_P3 577
+#endif
+
+
 #define UART_TX_PRE (PORTC |= (_BV(PC3)));     (PORTB |= (_BV(PB5)))
 #define UART_TX_POST (PORTC &= ~(_BV(PC3)));   (PORTB &= (~(_BV(PB5))))

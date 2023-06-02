@@ -350,19 +350,31 @@ void _status_task(homectrl_ctx_t *ctx)
 		time_delta = 1000;
 	}
 	
+	switch (_relaisctrl_status_prio)
+	{
+		case 0:
+			next_sw_tx = HOMECTRL_TX_INTERVAL_DFLT;
+			break;
+		case 1:
+			next_sw_tx = HOMECTRL_TX_INTERVAL_P3;
+			break;
+			
+		case 2:
+			next_sw_tx = HOMECTRL_TX_INTERVAL_P2;
+			break;
+		
+		case 3:
+		default:
+			next_sw_tx = HOMECTRL_TX_INTERVAL_P1;
+			break;
+	}
+
 	if (next_sw_tx <= time_delta)
 	{
 		_relaisctrl_status_tx(ctx);
-		switch (_relaisctrl_status_prio)
-		{
-			case 0:
-				next_sw_tx = HOMECTRL_TX_INTERVAL_DFLT;
-				break;
-			default:
-				next_sw_tx = HOMECTRL_TX_INTERVAL_P1;
-				_relaisctrl_status_prio--;
-				break;
-		}
+		
+		if (_relaisctrl_status_prio > 0)
+			_relaisctrl_status_prio--;
 	} else
 	{
 		next_sw_tx -= time_delta;
