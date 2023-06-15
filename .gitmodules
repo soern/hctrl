@@ -1,6 +1,3 @@
-[submodule "AVR-UART-lib"]
-	path = AVR-UART-lib
-	url = ./switchctrl/lib/AVR-UART-lib/
 [submodule "firmware/lib/bme280"]
 	path = firmware/lib/bme280
 	url = https://github.com/Sylaina/bme280.git
