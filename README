@@ -1,0 +1,75 @@
+
+INFORMATION
+-----------------------------------------------------------------------
+
+This is the source-code repository for the homectrl system firmware and host
+software.
+
+Here's how this project is organized:
+
+/common/
+common functionality and headers for hostware and firmware, e.g.
+homectrl protocol definitions and protocol stack
+
+/host/
+includes host software, i.e. software tools run in a linux
+environment
+
+/firmware/
+holds all firmware and adjacent third-party libraries
+
+/firmware/common/
+common functionality utilized from all firmware
+
+/firmware/lib/
+third-party libraries utilized from firmware
+
+
+LICENSE
+-----------------------------------------------------------------------
+Below license applies to all software / code within this directory and
+subdirectories, unless expressly noted otherwise. Third-party software
+may have deviating licenses. Please refer to respective license infor-
+mation supplied with relevant third-party software.
+
+
+Copyright (C) 2020-2023 Sören Heisrath <forename at surname dot org>
+This file is part of the homectrl system.
+
+The homectrl system is free software; you can redistribute it and/or
+modify it under the terms of the GNU Lesser General Public
+License as published by the Free Software Foundation; either
+version 2.1 of the License, or (at your option) any later version.
+
+The homectrl system is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+Lesser General Public License for more details.
+
+You should have received a copy of the GNU Lesser General Public
+License along with the homectrl system; if not, see
+<https://www.gnu.org/licenses/>.
+
+
+
+THIRD-PARTY SOFTWARE & DEPENDENCIES
+-----------------------------------------------------------------------
+This project utilizes multiple third-party software libraries listed
+below. Third-party software may have different licenses than the
+default license of this project (see LICENSE above).
+
+1) avr-libc: all firmware includes functionality from avr-libc.
+   avr-libc is not contained in this source code repository, but can
+   be obtained from: https://www.nongnu.org/avr-libc 
+
+2) uart library: this source code repository incldues Peter Fleury's
+   uart library, i.e. "Interrupt UART library with receive/transmit
+   circular buffers"
+   For more information about this library, please see relevant comments
+   in the library's source code files (e.g. firmware/lib/uart/uart.h)
+   and Peter Fleury <pfleury@gmx.ch>, http://jump.to/fleury
+
+3) libmosquitto: some host software in this source code repository
+   utilizes libmosquitto.
+
+   <TBC>
