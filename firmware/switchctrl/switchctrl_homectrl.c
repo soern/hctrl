@@ -17,7 +17,7 @@
  *
  * switchctrl firmware / homectrl handling functionality
  */
-#include "homectrl.h"
+#include "switchctrl_homectrl.h"
 
 /**** Switch config ***********
  *  --> README <--

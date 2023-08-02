@@ -4,7 +4,7 @@ FW_VER_MAJOR := 1
 
 SRC := main.c 
 SRC += adc.c
-SRC += time.c
+#SRC += time.c
 #SRC += debug.c
 SRC += ow_temp.c
 SRC += switchctrl_homectrl.c

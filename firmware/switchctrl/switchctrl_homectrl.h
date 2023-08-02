@@ -19,8 +19,8 @@
  */
 #include <stdint.h>
 #include <string.h>
-#include "../common/protocol.h"
-#include "../common/homectrl_common.h"
+#include "protocol.h"
+#include "homectrl_common.h"
 #include "time.h"
 
 #ifndef HOMECTRL_H

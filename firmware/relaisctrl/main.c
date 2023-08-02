@@ -84,8 +84,6 @@ void homectrl_rx_enable()
 }
 
 
-void homectrl_rx_enable();
-
 /* internal state handling - does not actuate relais
  */
 void _set_relais_state (uint8_t id, uint8_t new_state)

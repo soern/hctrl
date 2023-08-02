@@ -30,8 +30,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
+#include <avr/eeprom.h>
 
-#include "../common/homectrl_common.h"
+#include "homectrl_common.h"
 
 #include "switchctrl_config.h"
 #include "uart.h"
@@ -50,13 +51,21 @@
 #define D1 PORTB |= (_BV(PB5))
 
 static uint8_t select_block = 0;
+static uint8_t pir_config = 0x00;
+static uint8_t pir_portb_mask = 0x00;
 
-/* BAT ADC:
- * 
- * 2.82V   135
- *
- */
+extern void homectrl_rx_handler_local (homectrl_ctx_t *ctx);
+extern void homectrl_tx_enable();
+extern void homectrl_rx_enable();
 
+void homectrl_tx_enable()
+{
+	PORTC |= _BV(PC3);
+}
+void homectrl_rx_enable()
+{
+	PORTC &= ~(_BV(PC3));
+}
 
 
 void powerdown_sequence ()
@@ -83,6 +92,29 @@ ISR(PCINT2_vect)
 {
 }
 
+uint8_t pir_get_status (uint8_t select_block)
+{
+	/* return normal reading for switch channels */
+	if (select_block < 1
+		|| select_block > 4
+		|| !(pir_config & (0x01 << (select_block-1))))
+		return (PIND & (_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6))) >> 3;
+	
+	switch (select_block)
+	{
+		case 1: /* PIR channel 0 */
+			return (PINB & _BV(PB1)) ? 0xFF : 0x55;
+		case 2: /* PIR channel 1 */
+			return (PINB & _BV(PB2)) ? 0xFF : 0x55;
+		case 3: /* PIR channel 2 */
+			return (PINB & _BV(PB3)) ? 0xFF : 0x55;
+		case 4: /* PIR channel 3 */
+			return (PINB & _BV(PB4)) ? 0xFF : 0x55;
+	}
+	/* should not happen.. */
+	return 0xff;
+}
+
 /* @description switches select blocks
  *
  */
@@ -93,7 +125,7 @@ void switch_task()
 
 	if (period == 0)
 	{
-		PORTB |= (_BV(PB0) | _BV(PB1) | _BV(PB2) | _BV(PB3) | _BV(PB4));
+		PORTB |= pir_portb_mask;
 		PORTC |= (_BV(PC0) | _BV(PC1));
 		PORTD |= (_BV(PD7));
 		period++;
@@ -118,22 +150,22 @@ void switch_task()
 			break;
 			case 1:
 				PORTB |= (_BV(PB0));
-				PORTB &= ~(_BV(PB1));
+				IF_PIR_DISABLED(0, PORTB &= ~(_BV(PB1)));
 			break;
 			case 2:
-				PORTB |= (_BV(PB1));
-				PORTB &= ~(_BV(PB2));
+				IF_PIR_DISABLED(0, PORTB |= (_BV(PB1)));
+				IF_PIR_DISABLED(1, PORTB &= ~(_BV(PB2)));
 			break;
 			case 3:
-				PORTB |= (_BV(PB2));
-				PORTB &= ~(_BV(PB3));
+				IF_PIR_DISABLED(1, PORTB |= (_BV(PB2)));
+				IF_PIR_DISABLED(2, PORTB &= ~(_BV(PB3)));
 			break;
 			case 4:
-				PORTB |= (_BV(PB3));
-				PORTB &= ~(_BV(PB4));
+				IF_PIR_DISABLED(2, PORTB |= (_BV(PB3)));
+				IF_PIR_DISABLED(3, PORTB &= ~(_BV(PB4)));
 			break;
 			case 5:
-				PORTB |= (_BV(PB4));
+				IF_PIR_DISABLED(3, PORTB |= (_BV(PB4)));
 				PORTC &= ~(_BV(PC0));
 			break;
 			case 6:
@@ -152,7 +184,9 @@ void switch_task()
 		period++;
 	} else
 	{
-		uint8_t sw_state = (PIND & (_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6))) >> 3;
+		uint8_t sw_state; // = (PIND & (_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6))) >> 3;
+		
+		sw_state = pir_get_status(select_block);
 		swctrl_swstat_set (select_block, sw_state);
 		period = 1;
 	}
@@ -163,18 +197,40 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 	asm volatile ("nop");
 }
 
+void read_pir_config ()
+{
+	uint8_t tmp = eeprom_read_byte(SWITCHCTRL_EEP_PIR_CONFIG);
+
+	if (tmp >= 0x01 && tmp <= 0x0f)
+	{
+		pir_config = tmp;
+	} else
+	{
+		/* unprogrammed or disabled */
+		pir_config = 0x00;
+	}
+}
+
 
 int main(void)
 {
 	homectrl_ctx_t ctx;
 	cli();
 	wdt_disable();
+	read_pir_config();
+
 	MCUSR &= ~(_BV(WDRF));
 	MCUCR |= _BV(IVCE);
 	MCUCR &= ~(_BV(IVSEL));
 
 	/* Block select outputs: Lower left PD7, PB0 .. PB4, lower right: PC0, PC1 */
-	DDRB |= (_BV(PB0) | _BV(PB1) | _BV(PB2) | _BV(PB3) | _BV(PB4));
+	pir_portb_mask |= (_BV(PB0));
+	IF_PIR_DISABLED(0, pir_portb_mask |= (_BV(PB1)));
+	IF_PIR_DISABLED(1, pir_portb_mask |= (_BV(PB2)));
+	IF_PIR_DISABLED(2, pir_portb_mask |= (_BV(PB3)));
+	IF_PIR_DISABLED(3, pir_portb_mask |= (_BV(PB4)));
+	DDRB |= pir_portb_mask;
+	
 	DDRC |= (_BV(PC0) | _BV(PC1));
 	DDRD |= (_BV(PD7));
 

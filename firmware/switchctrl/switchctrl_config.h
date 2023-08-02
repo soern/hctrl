@@ -25,3 +25,17 @@
 
 #define UART_TX_PRE (PORTC |= (_BV(PC3)));     (PORTB |= (_BV(PB5)))
 #define UART_TX_POST (PORTC &= ~(_BV(PC3)));   (PORTB &= (~(_BV(PB5))))
+
+/* PIR config byte eeprom offset
+ *
+ * PIR config is a bitmask:
+ * - bit 0 enables sw_sel_2 (PB1) as PIR input (PIR port 0)
+ * - bit 1 enables sw_sel_3 (PB2) as PIR input (PIR port 1)
+ * - bit 2 enables sw_sel_4 (PB3) as PIR input (PIR port 2)
+ * - bit 3 enables sw_sel_5 (PB4) as PIR input (PIR port 3)
+ */
+#define SWITCHCTRL_EEP_PIR_CONFIG ((uint8_t *) 0x01)
+
+/* helper macro to check if PIR config is not set of given PIR port
+ */
+#define IF_PIR_DISABLED(pir_port,expr) if (!(pir_config & (0x01 << pir_port))) (expr)
