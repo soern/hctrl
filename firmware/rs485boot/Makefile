@@ -50,7 +50,7 @@ RS485_TX_PORT ?= PORTD
 RS485_RX_DDR ?= DDRD
 RS485_RX_PIN ?= PD0
 RS485_RX_PORT ?= PORTD
-else ifeq ($(targetboard), "switchctrl")
+else ifeq ($(targetboard), switchctrl)
 $(info using targetboard switchctrl)
 RS485_EN_PIN ?= PC3
 RS485_EN_PORT ?= PORTC

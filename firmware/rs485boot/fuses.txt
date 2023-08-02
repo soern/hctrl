@@ -1,0 +1,15 @@
+Arduino Nano default configuration:
+	EF = FD, HF = DA, LF = FF
+
+Bootloader configuration:
+	New settinig: HF = D0
+
+	-> 0xDX: datasheet defaults,
+	-> 0xX0: Bootsize set to maximum (00), Preserve EEP after erase, reset vector to BL
+
+	LF = FF
+	-> Maximum Start-up time (SUT0,1 = 11)
+	-> Crystal osc, slowly rising, low power crystal (CLKSEL0..3 = F)
+	-> don't divide clk
+
+
