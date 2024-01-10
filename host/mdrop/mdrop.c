@@ -63,11 +63,12 @@ int set_interface_attribs (int fd, int speed, int parity)
 
 	cfsetospeed (&tty, speed);
 	cfsetispeed (&tty, speed);
+	dbg ("original c_iflags: %04X", tty.c_iflag);
 
 	tty.c_cflag = (tty.c_cflag & ~CSIZE) | CS8;     // 8-bit chars
 	// disable IGNBRK for mismatched speed tests; otherwise receive break
 	// as \000 chars
-	tty.c_iflag &= ~IGNBRK;         // disable break processing
+	tty.c_iflag &= ~(IGNBRK | INLCR | ICRNL);         // ignore breaks, disable NL/CR translation and vice versa, 
 	tty.c_lflag = 0;                // no signaling chars, no echo,
 	// no canonical processing
 	tty.c_oflag = 0;                // no remapping, no delays
@@ -82,6 +83,7 @@ int set_interface_attribs (int fd, int speed, int parity)
 	tty.c_cflag |= parity;
 	tty.c_cflag &= ~CSTOPB;
 	tty.c_cflag &= ~CRTSCTS;
+	dbg ("final c_iflags: %04X", tty.c_iflag);
 
 	if (tcsetattr (fd, TCSANOW, &tty) != 0)
 	{
@@ -508,7 +510,7 @@ int main (int ac, char *av[])
 	portname_to_clientname (clientname, portname);
 	printf("MQTT client name: %s\n", clientname);
 	m_sess = mosquitto_new (clientname, true, NULL);
-	mosquitto_connect (m_sess, "192.168.178.22", 1883, 5);
+	mosquitto_connect (m_sess, "192.168.178.39", 1883, 5);
 
 	pkt.hdr.id = 0x42;
 	pkt.hdr.pre = HOMECTRL_PREAMBLE;
@@ -544,6 +546,8 @@ int main (int ac, char *av[])
 			if (rv < 0)
 			{
 				dbg ("dropped %zu bytes due to parse_packet error %i", n, rv);
+				if (bpos + n < readmax)
+					bpos += n;
 				break;
 			}
 
