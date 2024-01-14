@@ -33,6 +33,8 @@
 #include <homectrl_common.h>
 #include "time.h"
 
+#define WRITEGUARD_UNLOCKED 0x8491
+
 
 static void (*app_ptr)(void) = (void *)0x0000;
 static uint8_t pdata[SPM_PAGESIZE];
@@ -40,6 +42,16 @@ static uint8_t pdata[SPM_PAGESIZE];
 extern void homectrl_rx_handler_local (homectrl_ctx_t *);
 int8_t seen_host = 0;
 uint16_t current_page = 0;
+
+/* safeguard values to prevent accidental write */
+uint16_t write_guard = 0x0000;
+
+#define SGUARD_FILLPAGE    0x01
+#define SGUARD_TXCRC16     0x02
+#define SGUARD_COMMITPAGE  0x10
+#define SGUARD_MAIN        0x80
+#define SGUARD_ALL         (SGUARD_FILLPAGE | SGUARD_TXCRC16 | SGUARD_COMMITPAGE | SGUARD_MAIN)
+uint8_t state_guard = 0x00;
 
 uint8_t bl485_fill_page (bl485_fill_page_t *fp);
 static void bl485_boot_app (void);
@@ -70,14 +82,18 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 				break;
 
 			current_page = fpcmd->page;
+			state_guard |= SGUARD_FILLPAGE;
 		}	
 		/* fallthrough if rv == 2 */
 
 		case ha_bl485_crc_page:
 			bl485_tx_crc16 (ctx);
+			state_guard |= SGUARD_TXCRC16;
 		break;
 		case ha_bl485_commit_page:
+			state_guard |= SGUARD_COMMITPAGE;
 			boot_program_page (current_page, pdata);
+			state_guard = 0x00;
 			bl485_tx_error (ctx, 0x00);
 			//memset (pdata, 0xff, sizeof(pdata));
 		break;
@@ -126,6 +142,9 @@ void boot_program_page (uint16_t in_page, uint8_t *buf)
 	uint8_t sreg;
 	uint32_t page = in_page;
 
+	// sanity check 1: really seen the host?
+	if (!seen_host) return;
+
 	sreg = SREG;
 	cli();
 
@@ -136,7 +155,10 @@ void boot_program_page (uint16_t in_page, uint8_t *buf)
 #else
 	page *= SPM_PAGESIZE;
 #endif
-
+	// sanity check 2: have we gone through the expected code flow?
+	if (SGUARD_ALL != state_guard)
+		return;
+	
 	eeprom_busy_wait ();
 
 	boot_page_erase (page);
@@ -157,6 +179,7 @@ void boot_program_page (uint16_t in_page, uint8_t *buf)
 
 	// Re-enable interrupts (if they were ever enabled).
 	SREG = sreg;
+	state_guard = 0x00;
 }
 
 uint8_t bl485_fill_page (bl485_fill_page_t *fp)
@@ -233,7 +256,7 @@ int main (void)
 	current_page = 0;
 
 	seen_host = 0;
-
+	
 	/* WDT reset flag clear */
 	MCUSR &= ~(1 << WDRF);
 	wdt_disable();
@@ -272,7 +295,6 @@ int main (void)
 	
 	homectrl_tx_devinfo (&ctx, 1, time_get_s(), time_get_m(), time_get_uptime_h());
 
-
 	while (2)
 	{
 		uint8_t rv;
@@ -298,5 +320,6 @@ int main (void)
 		
 		ctx.expect_len = 0;
 		_homectrl_reset_rxbuf(&ctx);
+		state_guard |= SGUARD_MAIN;
 	}
 }

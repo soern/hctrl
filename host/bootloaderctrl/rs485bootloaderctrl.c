@@ -86,8 +86,7 @@ int set_interface_attribs (int serial_fd, int speed, int parity)
 	tty.c_cflag = (tty.c_cflag & ~CSIZE) | CS8;     // 8-bit chars
 	// disable IGNBRK for mismatched speed tests; otherwise receive break
 	// as \000 chars
-	//tty.c_iflag &= ~IGNBRK;         // disable break processing
-	tty.c_iflag = 0x0000;
+	tty.c_iflag &= ~(IGNBRK | INLCR | ICRNL);         // ignore breaks, disable NL/CR translation and vice versa, 
 	tty.c_lflag = 0;                // no signaling chars, no echo,
 	// no canonical processing
 	tty.c_oflag = 0;                // no remapping, no delays
@@ -425,6 +424,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			usleep (250000);
 
 			bl_push_page (hc);
+			usleep (10000);
 			bl_request_crc (hc);
 		}
 		break;
