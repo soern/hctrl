@@ -148,7 +148,7 @@ int bl_check_timeout (bl_host_ctx_t *hc)
 
 	gettimeofday (&c, NULL);
 	
-	if (c.tv_sec > hc->last_tx.tv_sec+2)
+	if (c.tv_sec > hc->last_tx.tv_sec+1)
 	{
 		dbg("timeout.");
 		return 1;
@@ -279,52 +279,58 @@ void hctrl_dump_pkt (uint8_t *buf, size_t len)
 	dbg ("packet dump: %s", pstr);
 }
 
+/* returns negative numbers in case of error, with negative value indicating bytes to discard,
+ * 0 on recoverable errors and positive value if bytes have been consumed
+ */
+
 int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 {
 	int bytes_processed = -1;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) buf;
 	static int e_count = 0;
-	//int crc_correct = 0;
 	
 	static int expect_len = 0;
 
 	if (len < sizeof(homectrl_hdr_t))
-	{
-		dbg ("not a hctrl message.\n");
-		return 1; /* XXX changed 2022-02-09 */
-	}
-
+		return 0;
+	
+	/* data without preamble -> garbled packet, or started reading in the middle of ongoing transmission */
 	if (hdr->pre != HOMECTRL_PREAMBLE)
 	{
-		dbg ("invalid preamble: %02x %02x %02x %02x.\n", buf[0], buf[1], buf[2], buf[3]);
-		return 1; 
+		int i=0;
+
+		for (i=1; i<len; i++)
+		{
+			if (buf[i] == HOMECTRL_PREAMBLE)
+				break;
+		}
+		return i; /* consume all bytes until preamble */
 	}
 	
+	/* we've got a preamble - attempt to match */
 	expect_len = homectrl_pktlen (hdr->type, buf);
+	if (expect_len == 0)
+		return 1; /* type is unknown - consume preamble and try again */
 
-	if (expect_len != 0 && expect_len <= len)
+	if (expect_len <= len)
 	{
 	/* packet complete */
 		uint8_t expect_crc8;
 		expect_crc8 = homectrl_crc_packet (buf, expect_len);
 
-		if (expect_crc8 == hdr->crc)
-		{
-			//crc_correct = 1;
-		} else
+		if (expect_crc8 != hdr->crc)
 		{
 			dbg ("CRC8 mismatch: expected %02x, got %02x", expect_crc8, hdr->crc);
 			hctrl_dump_pkt (buf, expect_len);
-			return 1;
+			return 1; /* still only consume 1 byte - maybe this wasn't a hctrl packet at all */
 		}
 	} else if (expect_len < len)
 	{
-	/* not yet the expected len */
+		/* not yet the expected len - don't consume anything, but wait until more data is read */
 		return 0;
 	}
 
-
-
+	/*** if we're here, we've received a valid packet of a known type ***/
 	switch (hdr->type)
 	{
 		case ha_type_dbg_str:
@@ -335,12 +341,12 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			char dbg_str[1024];
 
 			if (len < raw_hdr_size)
-				return - __LINE__;
+				return 1;
 
 			if (len == raw_hdr_size)
 			{
 				dbg("received empty debug pkt\n");
-				return - __LINE__;
+				return 1;
 			}
 
 			hp = (homectrl_pkt_dbg_str_t *) buf;
@@ -362,8 +368,8 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 
 			if (len < sizeof(homectrl_pkt_dbg_echo_t))
 			{
-				dbg ("received to short echo packet. rxlen = %zu\n", len);
-				return - __LINE__;
+				dbg ("received too short echo packet. rxlen = %zu\n", len);
+				return 1;
 			}
 			crc = homectrl_crc_packet ((uint8_t *) ec, sizeof(homectrl_pkt_dbg_echo_t));
 			
@@ -389,9 +395,9 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 
 			if (len < sizeof(homectrl_pkt_devinfo_t))
 			{
-				dbg ("received to short devinfo packet. rxlen = %zu, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
+				dbg ("received too short devinfo packet. rxlen = %zu, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
 				hctrl_dump_pkt (buf, len);
-				return - __LINE__;
+				return 1;
 			}
 			crc = homectrl_crc_packet ((uint8_t *) di, sizeof(homectrl_pkt_devinfo_t));
 			if (crc != di->hdr.crc)
@@ -406,7 +412,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 				dbg("target matches - sending init command to let them know the host is here");
 				hc->seen_target = 1;
 				bl_init_remote(hc);
-	usleep (55000);
+				usleep (55000);
 			}
 
 			dbg ("devinfo packet: src %02x, mode %s, version %u.%u, uptime %u hr %um %us, chk: %02x",
@@ -490,8 +496,9 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			bytes_processed = sizeof(bl485_crc_page_t);
 		}
 		break;
-
-		default: /* unknown packet, collision, etc. Try to walk forward to the next (likely) preamble */
+		
+		/* packet that this program doesn't care about */
+		default:
 		{
 			char s[1024];
 			int i, k=1;
@@ -581,7 +588,6 @@ int main (int ac, char *av[])
 	homectrl_pkt_dbg_echo_t pkt;
 	homectrl_ctx_t ctx;
 	bl_host_ctx_t hc;
-	size_t bpos = 0;
 	
 	homectrl_init (&ctx);
 
@@ -631,35 +637,34 @@ int main (int ac, char *av[])
 
 	while (42)
 	{
-		ssize_t n = read (hc.serial_fd, &ctx.rxbuf[bpos], sizeof (ctx.rxbuf) - bpos);  // read up to 100 characters if ready to read
-		
-		
-		while (n > 0)
-		{
-			int rv;
-			rv = hctrl_parse_pkt (&ctx.rxbuf[bpos], n, &hc);
-			if (rv < 0)
-			{
-				dbg ("dropped %zi bytes due to parse_packet error %i", n, rv);
-				break;
-			}
-			if (hc.page_num * hc.page_size >= hc.file_size)
-			{
-				dbg("page num exceeds file size");
-				return 0;
-			}
-			if (bpos > rv)
-			{
-				/* note: this is will increase bpos in case rv is negative */
-				bpos -= rv;
+		static size_t buflen = 0;
+		static size_t readpos = 0;
+		size_t readmax = sizeof(ctx.rxbuf) - buflen;
+		int rv;
+		ssize_t n;
 
-				if (bpos >= sizeof(ctx.rxbuf)-1)
-					bpos = 0; /* reset bpos so we don't overflow next round */
-			} else
-			{
-				bpos = 0;
-			}
-			n -= rv;
+		n = read (hc.serial_fd, &ctx.rxbuf[readpos], readmax);
+		
+		if (n < 0 && n != EAGAIN)
+		{
+			err ("read returned %s (0x%zX)\n", strerror_l(rv, NULL), n);
+			return - __LINE__;
+		}
+
+		buflen += n;
+		while (n > 0 && (rv = hctrl_parse_pkt (ctx.rxbuf, buflen, &hc)))
+		{
+			memmove (ctx.rxbuf, &ctx.rxbuf[rv], sizeof(ctx.rxbuf)-rv);
+			readpos = buflen - rv;;
+			buflen -= rv;
+
+			assert (readpos < sizeof(ctx.rxbuf));
+		}
+
+		if (hc.page_num * hc.page_size >= hc.file_size)
+		{
+			dbg("page num exceeds file size");
+			return 0;
 		}
 
 		if (bl_check_timeout(&hc) && hc.seen_target)
