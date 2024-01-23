@@ -243,6 +243,9 @@ void _rx_uart(homectrl_ctx_t *ctx)
 	if (rv & UART_NO_DATA)
 		return; /* done or empty */
 
+	if (ctx->rxbuf_len >= sizeof(ctx->rxbuf))
+		return;
+
 	ctx->rxbuf[ctx->rxbuf_len] = (uint8_t) rv;
 	if (ctx->rxbuf_len == 0)
 	{

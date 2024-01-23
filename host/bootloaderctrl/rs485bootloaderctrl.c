@@ -178,7 +178,6 @@ void bl_request_crc (bl_host_ctx_t *hc)
 	pkt.crc16 = 0x5555; // hc->expect_crc16;
 	homectrl_finalize_packet (hc->ctx, (homectrl_hdr_t *) &pkt, ha_bl485_crc_page);
 	bl_tx_packet (hc, (uint8_t *) &pkt, sizeof(pkt));
-	usleep (5000);
 }
 
 
@@ -258,7 +257,7 @@ void bl_push_page (bl_host_ctx_t *hc)
 		assert (fpcmd.hdr.crc == homectrl_crc_packet ((uint8_t *) &fpcmd, sizeof(fpcmd)));
 		
 		bl_tx_packet (hc, (uint8_t *) &fpcmd, sizeof(fpcmd));
-		usleep(150000);
+		usleep (5000);
 	}
 	hc->mystate = state_expect_crc;
 	
@@ -449,12 +448,9 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 					if (hc->page_num * hc->page_size >= hc->file_size)
 					{
 						printf ("all done!\n");
-						usleep (15000);
 						bl_boot_app (hc);
-						usleep (15000);
 					} else
 					{
-						usleep (55000);
 						bl_push_page (hc);
 					}
 				break;
@@ -484,7 +480,6 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			{
 				e_count++;
 				dbg("CRC WRONG - expected %04x, received %04x", hc->expect_crc16, pkt->crc16);
-				usleep(555000);
 				bl_push_page (hc);
 			}
 			bytes_processed = sizeof(bl485_crc_page_t);
