@@ -108,8 +108,6 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 	/* reset WDT only if we processed a bootloader packet */
 	if (proc_bl_packet)
 		wdt_reset();
-
-	homectrl_clear_packet (ctx, ctx->expect_len);
 }
 
 
@@ -228,7 +226,7 @@ static void bl485_boot_app ( void )
 void homectrl_tx_enable()
 {
 #ifndef RS485_EN_PIN
-	#error RS485_EN_PIN not defined. Did you forget to specify a targetboard?
+	#error "RS485_EN_PIN not defined. Did you forget to specify a targetboard?"
 #endif
 	RS485_EN_PORT |= _BV(RS485_EN_PIN);
 }

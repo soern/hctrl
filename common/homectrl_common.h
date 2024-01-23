@@ -29,11 +29,33 @@
 
 #pragma once
 
+/* broadcast address */
+#define HCTRL_ADDR_BCAST 0xff
+
 #define HOMECTRL_RXBUF_LEN 130
 #define HOMECTRL_EEP_ADDR 0x00
 
 #define HCTRL_RX_DATA_READY 1
 #define HCTRL_RX_DATA_NONE  0
+
+/** Homectrl context configuration flags ***********/
+/* accept data to broadcast address */
+#define HCTRL_CONFIG_BCAST 0x01
+/* trigger local rx handler on any address */
+#define HCTRL_CONFIG_PROMISC      0x02
+
+/* default configuration */
+#define HCTRL_CONFIG_DEFAULT 0x00
+
+/* convenience funcs to enable/disable config settings */
+#define homectrl_set_broadcast (ctx, flag) (flag) ? \
+	(ctx)->config |= HCTRL_CONFIG_BCAST : \
+	(ctx)->config &= ~(HCTRL_CONFIG_BCAST)
+
+#define homectrl_set_promisc (ctx, flag) (flag) ? \
+	(ctx)->config |= HCTRL_CONFIG_PROMISC : \
+	(ctx)->config &= ~(HCTRL_CONFIG_PROMISC)
+
 
 typedef struct
 {
@@ -41,7 +63,7 @@ typedef struct
 	uint8_t rxbuf[HOMECTRL_RXBUF_LEN];
 
 	uint8_t rxbuf_len;
-	uint8_t expect_len;
+	uint8_t config;
 } homectrl_ctx_t;
 
 void homectrl_init (homectrl_ctx_t *ctx);

@@ -15,7 +15,7 @@ void homectrl_reset_mcu()
 void homectrl_init (homectrl_ctx_t *ctx)
 {
 	_homectrl_reset_rxbuf (ctx);
-	ctx->expect_len = 0;
+	ctx->config = HCTRL_CONFIG_DEFAULT;
 #if HOMECTRL_ON_MCU
 	ctx->my_addr = eeprom_read_byte (HOMECTRL_EEP_ADDR);
 #else
@@ -137,10 +137,6 @@ void homectrl_rx_handler (homectrl_ctx_t *ctx)
 		return;
 	}
 
-	#if HOMECTRL_ON_MCU
-	PORTB ^= _BV(PB5);
-	#endif
-	
 	/* this is the default handler for common types. all other types need to be handled by the calling func */
 	switch (hdr->type)
 	{
@@ -167,125 +163,6 @@ void homectrl_rx_handler (homectrl_ctx_t *ctx)
 			return; /* let it be handled by calling function */ 
 	}
 	return;
-}
-
-uint8_t homectrl_rx_handler_old (homectrl_ctx_t *ctx)
-{
-	static uint8_t init_done = 0;
-	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
-	uint8_t pkt_crc;
-	
-	if (!init_done)
-	{
-		_homectrl_reset_rxbuf(ctx);
-		init_done = 1;
-	}
-
-	for (; ctx->rxbuf_len<HOMECTRL_RX_BUF_SIZE;)
-	{
-	#if HOMECTRL_ON_MCU	
-		unsigned int rv;
-		/* HOST CODE IS MISSING HERE. */
-		rv = uart_getc();
-
-
-		if (rv & UART_NO_DATA)
-			break; /* done or empty */
-
-		ctx->rxbuf[ctx->rxbuf_len] = (uint8_t) rv;
-		if (ctx->rxbuf_len == 0)
-		{
-			if (hdr->pre != HOMECTRL_PREAMBLE)
-				continue; /* don't increment, wait until preamble is received */
-		}
-	#endif
-		ctx->rxbuf_len++;
-	}
-
-	if (ctx->rxbuf_len < sizeof(homectrl_hdr_t))
-	{
-		return HCTRL_RX_DATA_NONE; /* not there yet... */
-	}
-	
-	if (ctx->expect_len > 0 && ctx->rxbuf_len < ctx->expect_len)
-	{
-		return HCTRL_RX_DATA_NONE; /* expecting something, but not there yet */
-	}
-		
-	/* if we came here, we have a somewhat valid header, or something that looks like it
-	 *  ...but may not have a full packet yet */
-	
-	if (ctx->expect_len == 0)
-	{
-	#if HOMECTRL_ON_MCU
-		if (hdr->id != ctx->my_addr)
-	#else
-		if (hdr->id != ctx->my_addr && ctx->my_addr != 0xff)
-	#endif
-		{
-			return HCTRL_RX_DATA_NONE;
-		}
-
-		ctx->expect_len = homectrl_pktlen (hdr->type, ctx->rxbuf);
-		
-		/* unknown packet type */
-		if (ctx->expect_len == 0)
-		{
-			_homectrl_align_rxbuf(ctx);
-			return HCTRL_RX_DATA_NONE; /* try again next call */
-		}
-	}
-
-	if (ctx->expect_len > ctx->rxbuf_len)
-	{
-		return HCTRL_RX_DATA_NONE;
-	}
-	
-	/* expect_len <= rxbuf_len ==> fully received */
-
-	pkt_crc = homectrl_crc_packet (ctx->rxbuf, ctx->expect_len);
-	if (hdr->crc != pkt_crc)
-	{
-	#ifdef HOMECTRL_ON_MCU
-		//PORTB ^= _BV(PB5); 
-	#else
-		printf ("CRC error: expected %02x, got %02x [%02x %02x %02x %02x %02x %02x]\n", pkt_crc, hdr->crc,
-			ctx->rxbuf[0], ctx->rxbuf[1], ctx->rxbuf[2], ctx->rxbuf[3], ctx->rxbuf[4], ctx->rxbuf[5]);
-	#endif
-		_homectrl_align_rxbuf(ctx);
-		ctx->expect_len = 0;
-		return HCTRL_RX_DATA_NONE;
-	}
-	
-	/* this is the default handler for common types. all other types need to be handled by the calling func */
-	switch (hdr->type)
-	{
-		case ha_type_dbg_echo_rq:
-			hdr->type = ha_type_dbg_echo_reply;
-			homectrl_echo_packet (ctx);
-		break;
-	#ifdef HOMECTRL_ON_MCU
-		case ha_type_ctrl_rst:
-		{
-			homectrl_pkt_ctrl_rst_t *pkt_in = (homectrl_pkt_ctrl_rst_t *) ctx->rxbuf;
-
-			if (pkt_in->magic != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M0)) break;
-			
-			homectrl_reset_mcu();
-			/* not reached */
-		}
-		break;
-	#endif
-		default:
-			homectrl_rx_handler_local (ctx);
-			//_homectrl_align_rxbuf(ctx);
-			homectrl_clear_packet (ctx, ctx->expect_len);
-			return HCTRL_RX_DATA_READY; /* let it be handled by calling function */ 
-	}
-
-	ctx->expect_len = 0;
-	_homectrl_reset_rxbuf(ctx);
-	return HCTRL_RX_DATA_NONE;
 }
 
 void homectrl_tx_devinfo (homectrl_ctx_t *ctx, uint8_t bl_mode,
