@@ -91,7 +91,7 @@ int set_interface_attribs (int serial_fd, int speed, int parity)
 	// no canonical processing
 	tty.c_oflag = 0;                // no remapping, no delays
 	tty.c_cc[VMIN]  = 0;            // read doesn't block
-	tty.c_cc[VTIME] = 5;            // 0.5 seconds read timeout
+	tty.c_cc[VTIME] = 4;            // 0.5 seconds read timeout
 
 	tty.c_iflag &= ~(IXON | IXOFF | IXANY); // shut off xon/xoff ctrl
 
@@ -175,9 +175,10 @@ void bl_request_crc (bl_host_ctx_t *hc)
 
 	dbg ("expected crc: %04x", hc->expect_crc16);
 
-	pkt.crc16 = hc->expect_crc16;
+	pkt.crc16 = 0x5555; // hc->expect_crc16;
 	homectrl_finalize_packet (hc->ctx, (homectrl_hdr_t *) &pkt, ha_bl485_crc_page);
 	bl_tx_packet (hc, (uint8_t *) &pkt, sizeof(pkt));
+	usleep (5000);
 }
 
 
@@ -241,7 +242,6 @@ void bl_push_page (bl_host_ctx_t *hc)
 
 	for (hc->page_offset = 0; hc->page_offset < hc->page_size; hc->page_offset += sizeof(fpcmd.data))
 	{
-		usleep (500);
 		bytes_remaining = hc->file_size - f_offset;
 		if (bytes_remaining > max_tx_bytes)
 			bytes_remaining = max_tx_bytes;
@@ -258,10 +258,9 @@ void bl_push_page (bl_host_ctx_t *hc)
 		assert (fpcmd.hdr.crc == homectrl_crc_packet ((uint8_t *) &fpcmd, sizeof(fpcmd)));
 		
 		bl_tx_packet (hc, (uint8_t *) &fpcmd, sizeof(fpcmd));
-		usleep (500);
+		usleep(150000);
 	}
 	hc->mystate = state_expect_crc;
-	usleep (550);
 	
 }
 
@@ -297,7 +296,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 	/* data without preamble -> garbled packet, or started reading in the middle of ongoing transmission */
 	if (hdr->pre != HOMECTRL_PREAMBLE)
 	{
-		int i=0;
+		int i=1;
 
 		for (i=1; i<len; i++)
 		{
@@ -412,7 +411,6 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 				dbg("target matches - sending init command to let them know the host is here");
 				hc->seen_target = 1;
 				bl_init_remote(hc);
-				usleep (55000);
 			}
 
 			dbg ("devinfo packet: src %02x, mode %s, version %u.%u, uptime %u hr %um %us, chk: %02x",
@@ -427,10 +425,8 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			
 			bytes_processed = sizeof(homectrl_pkt_devinfo_t);
 
-			usleep (250000);
 
 			bl_push_page (hc);
-			usleep (10000);
 			bl_request_crc (hc);
 		}
 		break;
@@ -482,9 +478,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 			if (pkt->crc16 == hc->expect_crc16)
 			{
 				dbg("CRC OK");
-				usleep(145000);
 				bl_commit_page (hc);
-				usleep(555000);
 				e_count = 0;
 			} else
 			{

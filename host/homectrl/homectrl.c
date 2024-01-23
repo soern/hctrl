@@ -73,7 +73,6 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
 	uint8_t plen = homectrl_pktlen(hdr->type, ctx->rxbuf);
 
-
 	if (ctx->rxbuf_len == 0)
 		return;
 	
@@ -183,8 +182,7 @@ int set_interface_attribs (int fd, int speed, int parity)
 	tty.c_cflag = (tty.c_cflag & ~CSIZE) | CS8;     // 8-bit chars
 	// disable IGNBRK for mismatched speed tests; otherwise receive break
 	// as \000 chars
-	tty.c_iflag &= ~IGNBRK;         // disable break processing
-	tty.c_iflag = 0x0000;         // disable break processing
+	tty.c_iflag &= ~(IGNBRK | INLCR | ICRNL);         // ignore breaks, disable NL/CR translation and vice versa, 
 	tty.c_lflag = 0;                // no signaling chars, no echo,
 	// no canonical processing
 	tty.c_oflag = 0;                // no remapping, no delays
@@ -258,6 +256,7 @@ void print_help(char *av[])
 		"\t-p <portname>  set the serial port name\n"
 		"\t-t <type>      packet type - hex or str. -t ? gives a list.\n"
 		"\t-m             dump mode - keep running and dump packets\n"
+		"\t-R             reset target device\n"
 		"\t-r <id> <0,1>  set relais <id> on or off\n"
 		"\t-f <id> <val>  fade / dim <id> absolute or relative. use +/- prefix for relative dimming\n",
 		av[0]);
@@ -339,7 +338,7 @@ int main (int ac, char *av[])
 	homectrl_init (&ctx);
 	ctx.my_addr = 0xff;
 	
-	while ((opt = getopt(ac, av, "a:d:Dh:n:p:t:r:mf:")) != -1)
+	while ((opt = getopt(ac, av, "a:d:Dh:n:p:t:r:mf:R")) != -1)
 	{
 		switch (opt)
 		{
@@ -523,6 +522,9 @@ int main (int ac, char *av[])
 					hdr->type = 0xff & tmp;
 				}
 			break;
+			case 'R':
+				homectrl_gen_reset(&ctx, (uint8_t *) pkt, hdr->id);
+			break;
 			case 'm':
 				dump_mode = 1;
 			break;
@@ -560,18 +562,26 @@ int main (int ac, char *av[])
 		
 		if (dump_mode)
 		{
-			int bpos = 0;
 			printf ("dump mode\n");
 
 			while (1)
 			{
-				int rv = read(fd, &ctx.rxbuf[bpos], sizeof(ctx.rxbuf) - bpos);
+				uint8_t readbuf[256];
+				int rv = read(fd, readbuf, sizeof(readbuf));
 				
 				if (rv > 0)
 				{
-					homectrl_rx_handler (&ctx);
+					printf ("rxbuf len old %u\n", ctx.rxbuf_len);
+					homectrl_rx_fillbuf (&ctx, readbuf, rv);
+					printf ("rxbuf len new %u\n", ctx.rxbuf_len);
 				}
-				//printf("rx: %i, %u, rbl: %u, el: %u\n", rv, rv2, ctx.rxbuf_len, ctx.expect_len);
+				while (ctx.rxbuf_len > 0)
+				{
+					printf ("rxbuf len pre-handler %u\n", ctx.rxbuf_len);
+					dump_packet (ctx.rxbuf_len, ctx.rxbuf);
+					homectrl_rx_handler (&ctx);
+					printf ("rxbuf len post-handler %u\n", ctx.rxbuf_len);
+				}
 
 				#if 0
 
@@ -584,7 +594,6 @@ int main (int ac, char *av[])
 					bpos = 0;
 				}
 				#endif
-				print_iface_attribs (fd);
 
 			}
 			

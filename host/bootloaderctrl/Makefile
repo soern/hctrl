@@ -1,6 +1,6 @@
 PROJECTNAME = bootloaderctrl
 
-SRC := main.c 
+SRC :=  rs485bootloaderctrl.c
 
 LIBS ?= 
 MODULES := ../common

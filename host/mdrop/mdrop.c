@@ -1,4 +1,4 @@
-/* Copyright (C) 2020-2023 Sören Heisrath <forename at surname dot org>
+/* Copyright (C) 2020-2024 Sören Heisrath <forname at surname dot org>
  * This file is part of the homectrl system.
  *
  * The homectrl system is free software; you can redistribute it and/or
@@ -320,7 +320,7 @@ int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
 
 			if (len < sizeof(homectrl_pkt_devinfo_t))
 			{
-				dbg ("received to short devinfo packet. rxlen = %zu, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
+				dbg ("received too short devinfo packet. rxlen = %zu, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
 				hctrl_dump_pkt (buf, len);
 				return - __LINE__;
 			}
@@ -477,6 +477,7 @@ int main (int ac, char *av[])
 {
 	char portname[256];
 	char clientname[256];
+	char hostname[256];
 	int fd = 0;
 	uint8_t i;
 	homectrl_pkt_dbg_echo_t pkt;
@@ -489,11 +490,20 @@ int main (int ac, char *av[])
 	
 	/* serial init foo */
 	strcpy (portname, "/dev/ttyUSB0");
-	if (ac == 2)
+	if (ac >= 2)
 	{
 		strncpy (portname, av[1], strlen(av[1]));
 	}
 	printf("using device %s\n", portname);
+
+	/* MQTT host argument */
+	strcpy (hostname, "localhost");
+	if (ac >= 3)
+	{
+		strncpy (hostname, av[2], MIN(sizeof(hostname)-1, strlen(av[2])));
+	}
+	printf("using host %s\n", hostname);
+
 	
 	fd = open (portname, O_RDWR | O_NOCTTY | O_SYNC);
 	if (fd < 0)
@@ -510,7 +520,7 @@ int main (int ac, char *av[])
 	portname_to_clientname (clientname, portname);
 	printf("MQTT client name: %s\n", clientname);
 	m_sess = mosquitto_new (clientname, true, NULL);
-	mosquitto_connect (m_sess, "192.168.178.39", 1883, 5);
+	mosquitto_connect (m_sess, hostname, 1883, 5);
 
 	pkt.hdr.id = 0x42;
 	pkt.hdr.pre = HOMECTRL_PREAMBLE;
@@ -537,7 +547,7 @@ int main (int ac, char *av[])
 			bpos = 0;
 			readmax = sizeof(buf);
 		}
-		n = read (fd, &buf[bpos], readmax);  // read up to 100 characters if ready to read
+		n = read (fd, &buf[bpos], readmax);
 
 		while (n > 0)
 		{
@@ -546,8 +556,9 @@ int main (int ac, char *av[])
 			if (rv < 0)
 			{
 				dbg ("dropped %zu bytes due to parse_packet error %i", n, rv);
-				if (bpos + n < readmax)
-					bpos += n;
+				// XXX this adds garbage in buf[], will inevitably cause buf to overflow
+				bpos++;
+				n--;
 				break;
 			}
 
@@ -560,12 +571,12 @@ int main (int ac, char *av[])
 			continue;
 		}
 
-		rv = mosquitto_loop (m_sess, 10, 1); /* WTF? */
+		rv = mosquitto_loop (m_sess, 10, 1);
 		if (MOSQ_ERR_SUCCESS != rv)
 		{
 			dbg ("mosquitto_loop returned error %x, reconnecting...", rv);
 			mosquitto_reinitialise (m_sess, clientname, true, NULL);
-			mosquitto_connect (m_sess, "192.168.178.22", 1883, 5);
+			mosquitto_connect (m_sess, hostname, 1883, 5);
 		}
 
 	}

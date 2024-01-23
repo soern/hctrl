@@ -52,7 +52,7 @@
 
 static uint8_t select_block = 0;
 static uint8_t pir_config = 0x00;
-static uint8_t pir_portb_mask = 0x00;
+static uint8_t portb_select_pins = 0x00;
 
 extern void homectrl_rx_handler_local (homectrl_ctx_t *ctx);
 extern void homectrl_tx_enable();
@@ -92,7 +92,7 @@ ISR(PCINT2_vect)
 {
 }
 
-uint8_t pir_get_status (uint8_t select_block)
+uint8_t pins_get_status (uint8_t select_block)
 {
 	/* return normal reading for switch channels */
 	if (select_block < 1
@@ -103,13 +103,13 @@ uint8_t pir_get_status (uint8_t select_block)
 	switch (select_block)
 	{
 		case 1: /* PIR channel 0 */
-			return (PINB & _BV(PB1)) ? 0xFF : 0x55;
+			return (PINB & _BV(PB1)) ? 0x0E : 0x0F;
 		case 2: /* PIR channel 1 */
-			return (PINB & _BV(PB2)) ? 0xFF : 0x55;
+			return (PINB & _BV(PB2)) ? 0x0D : 0x0F;
 		case 3: /* PIR channel 2 */
-			return (PINB & _BV(PB3)) ? 0xFF : 0x55;
+			return (PINB & _BV(PB3)) ? 0x0B : 0x0F;
 		case 4: /* PIR channel 3 */
-			return (PINB & _BV(PB4)) ? 0xFF : 0x55;
+			return (PINB & _BV(PB4)) ? 0x07 : 0x0F;
 	}
 	/* should not happen.. */
 	return 0xff;
@@ -125,7 +125,7 @@ void switch_task()
 
 	if (period == 0)
 	{
-		PORTB |= pir_portb_mask;
+		PORTB |= portb_select_pins;
 		PORTC |= (_BV(PC0) | _BV(PC1));
 		PORTD |= (_BV(PD7));
 		period++;
@@ -186,7 +186,7 @@ void switch_task()
 	{
 		uint8_t sw_state; // = (PIND & (_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6))) >> 3;
 		
-		sw_state = pir_get_status(select_block);
+		sw_state = pins_get_status(select_block);
 		swctrl_swstat_set (select_block, sw_state);
 		period = 1;
 	}
@@ -224,12 +224,15 @@ int main(void)
 	MCUCR &= ~(_BV(IVSEL));
 
 	/* Block select outputs: Lower left PD7, PB0 .. PB4, lower right: PC0, PC1 */
-	pir_portb_mask |= (_BV(PB0));
-	IF_PIR_DISABLED(0, pir_portb_mask |= (_BV(PB1)));
-	IF_PIR_DISABLED(1, pir_portb_mask |= (_BV(PB2)));
-	IF_PIR_DISABLED(2, pir_portb_mask |= (_BV(PB3)));
-	IF_PIR_DISABLED(3, pir_portb_mask |= (_BV(PB4)));
-	DDRB |= pir_portb_mask;
+	portb_select_pins |= (_BV(PB0));
+	IF_PIR_DISABLED(0, portb_select_pins |= (_BV(PB1)));
+	IF_PIR_DISABLED(1, portb_select_pins |= (_BV(PB2)));
+	IF_PIR_DISABLED(2, portb_select_pins |= (_BV(PB3)));
+	IF_PIR_DISABLED(3, portb_select_pins |= (_BV(PB4)));
+	DDRB |= portb_select_pins;
+
+	/* pullups for PIRs */
+	PORTB |= ~(portb_select_pins);
 	
 	DDRC |= (_BV(PC0) | _BV(PC1));
 	DDRD |= (_BV(PD7));

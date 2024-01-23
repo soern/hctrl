@@ -59,10 +59,12 @@ void bl485_tx_crc16 (homectrl_ctx_t *ctx);
 void boot_program_page (uint16_t in_page, uint8_t *buf);
 void bl485_tx_error (homectrl_ctx_t *ctx, uint8_t ecode);
 
+
 void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 {
 
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
+	uint8_t proc_bl_packet = 1;
 
 	switch (hdr->type)
 	{
@@ -87,6 +89,8 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 		/* fallthrough if rv == 2 */
 
 		case ha_bl485_crc_page:
+			//PORTB ^= _BV(PB5); 
+			//_delay_ms(30);
 			bl485_tx_crc16 (ctx);
 			state_guard |= SGUARD_TXCRC16;
 		break;
@@ -95,35 +99,17 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 			boot_program_page (current_page, pdata);
 			state_guard = 0x00;
 			bl485_tx_error (ctx, 0x00);
-			//memset (pdata, 0xff, sizeof(pdata));
-		break;
-		#if 0
-		{
-			bl485_fill_page_t *fp = ctx.rxbuf;
-			uint16_t local_crc = 0xffff;
-			uint8_t i;
-			seen_host = 1;
-
-			for (i=0; i<SPM_PAGESIZE; i++)
-			{
-				local_crc = _crc16_update (local_crc, fp->data[i]);
-			}
-
-			if (local_crc != fp->crc16)
-			{
-				bl485_tx_error (&ctx, 0xEC);
-				break;
-			} else
-			{
-				//boot_program_page (fp->page, fp->data);
-				bl485_tx_error (&ctx, 0x00);
-			}
-		}
-		#endif
 		break;
 		default:
+			proc_bl_packet = 0;
 		break;
 	}
+	
+	/* reset WDT only if we processed a bootloader packet */
+	if (proc_bl_packet)
+		wdt_reset();
+
+	homectrl_clear_packet (ctx, ctx->expect_len);
 }
 
 
@@ -157,7 +143,11 @@ void boot_program_page (uint16_t in_page, uint8_t *buf)
 #endif
 	// sanity check 2: have we gone through the expected code flow?
 	if (SGUARD_ALL != state_guard)
-		return;
+	{
+		while(42);
+		homectrl_reset_mcu();
+		return; /* not reached */
+	}
 	
 	eeprom_busy_wait ();
 
@@ -238,13 +228,30 @@ static void bl485_boot_app ( void )
 void homectrl_tx_enable()
 {
 #ifndef RS485_EN_PIN
-	#error foo
+	#error RS485_EN_PIN not defined. Did you forget to specify a targetboard?
 #endif
 	RS485_EN_PORT |= _BV(RS485_EN_PIN);
 }
 void homectrl_rx_enable()
 {
 	RS485_EN_PORT &= ~(_BV(RS485_EN_PIN));
+}
+
+void _rx_uart(homectrl_ctx_t *ctx)
+{
+	unsigned int rv;
+	rv = uart_getc();
+
+	if (rv & UART_NO_DATA)
+		return; /* done or empty */
+
+	ctx->rxbuf[ctx->rxbuf_len] = (uint8_t) rv;
+	if (ctx->rxbuf_len == 0)
+	{
+		if (ctx->rxbuf[0] != HOMECTRL_PREAMBLE)
+			return; /* don't increment, wait until preamble is received */
+	}
+	ctx->rxbuf_len++;
 }
 
 
@@ -261,8 +268,16 @@ int main (void)
 	MCUSR &= ~(1 << WDRF);
 	wdt_disable();
 	
-	/* move interrupt vector table to bootloader section */
 	cli();
+	/* move interrupt vector table to bootloader section */
+	#if (MCU == atmega328p) || (MCU == atmega168)
+	MCUCR = _BV(IVCE);
+	MCUCR = (1<<IVSEL);
+	#else
+		#error MCU not defined, edit the makefile.
+	#endif
+	wdt_reset();
+	wdt_enable(WDTO_8S);
 	
 	/* RS485 ~read_enable / tx_enable */
 	RS485_EN_DDR |= (_BV(RS485_EN_PIN));
@@ -276,15 +291,7 @@ int main (void)
 	RS485_TX_DDR |= (_BV(RS485_TX_PIN));
 	/* rx pullup */
 	RS485_RX_PORT |= _BV(RS485_RX_PIN);
-	
 
-	#if (MCU == atmega328p) || (MCU == atmega168)
-	MCUCR = _BV(IVCE);
-	MCUCR = (1<<IVSEL);
-	#else
-		#error MCU not defined, edit the makefile.
-	#endif
-	
 
 	homectrl_init (&ctx);
 	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
@@ -297,8 +304,8 @@ int main (void)
 
 	while (2)
 	{
-		uint8_t rv;
-		rv = homectrl_rx_handler (&ctx);
+		_rx_uart (&ctx);
+		homectrl_rx_handler (&ctx);
 		
 		/* timeout handling */
 		if (time_get_s() != time_last_s)
@@ -315,11 +322,6 @@ int main (void)
 			bl485_boot_app ();
 		}
 
-		if (rv != HCTRL_RX_DATA_READY)
-			continue;
-		
-		ctx.expect_len = 0;
-		_homectrl_reset_rxbuf(&ctx);
 		state_guard |= SGUARD_MAIN;
 	}
 }

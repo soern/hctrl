@@ -1,4 +1,3 @@
-
 INFORMATION
 -----------------------------------------------------------------------
 
@@ -33,7 +32,7 @@ may have deviating licenses. Please refer to respective license infor-
 mation supplied with relevant third-party software.
 
 
-Copyright (C) 2020-2023 Sören Heisrath <forename at surname dot org>
+Copyright (C) 2020-2023 Sören Heisrath <soeren at surname dot org>
 This file is part of the homectrl system.
 
 The homectrl system is free software; you can redistribute it and/or
@@ -51,6 +50,12 @@ License along with the homectrl system; if not, see
 <https://www.gnu.org/licenses/>.
 
 
+SECURITY
+-----------------------------------------------------------------------
+The software is intended for use in trustworthy environments and does
+not feature any security-relevant functionality or protection mechanisms.
+
+
 
 THIRD-PARTY SOFTWARE & DEPENDENCIES
 -----------------------------------------------------------------------
@@ -60,7 +65,7 @@ default license of this project (see LICENSE above).
 
 1) avr-libc: all firmware includes functionality from avr-libc.
    avr-libc is not contained in this source code repository, but can
-   be obtained from: https://www.nongnu.org/avr-libc 
+   be obtained from: https://www.nongnu.org/avr-libc
 
 2) uart library: this source code repository incldues Peter Fleury's
    uart library, i.e. "Interrupt UART library with receive/transmit

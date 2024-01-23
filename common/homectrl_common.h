@@ -47,8 +47,9 @@ typedef struct
 void homectrl_init (homectrl_ctx_t *ctx);
 void _homectrl_reset_rxbuf (homectrl_ctx_t *ctx);
 void _homectrl_align_rxbuf (homectrl_ctx_t *ctx);
-uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx);
+void homectrl_rx_handler (homectrl_ctx_t *ctx);
 void homectrl_clear_packet (homectrl_ctx_t *ctx, uint8_t len);
+uint8_t homectrl_rx_fillbuf (homectrl_ctx_t *ctx, uint8_t *in_data, uint8_t len);
 
 /* @brief returns full packet length from dynamic and static length packets */
 uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt);
@@ -81,3 +82,7 @@ void homectrl_gen_reset (homectrl_ctx_t *ctx, uint8_t *pktbuf, uint8_t target_ad
 void homectrl_rx_handler_local (homectrl_ctx_t *);
 void homectrl_tx_enable();
 void homectrl_rx_enable();
+
+#ifdef HOMECTRL_ON_MCU
+void homectrl_reset_mcu();
+#endif

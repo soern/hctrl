@@ -1,6 +1,16 @@
 #include "homectrl_common.h"
 
 
+#if HOMECTRL_ON_MCU
+void homectrl_reset_mcu()
+{
+	cli();
+	wdt_disable();
+	wdt_reset();
+	wdt_enable(WDTO_15MS);
+	while(23) asm volatile ("nop");
+}
+#endif
 
 void homectrl_init (homectrl_ctx_t *ctx)
 {
@@ -15,9 +25,7 @@ void homectrl_init (homectrl_ctx_t *ctx)
 
 void _homectrl_reset_rxbuf (homectrl_ctx_t *ctx)
 {
-	uint8_t i;
-	for (i=0; i<sizeof(ctx->rxbuf); i++)
-		ctx->rxbuf[i] = 0x00;
+	ctx->rxbuf[0] = 0x00;
 	ctx->rxbuf_len = 0;
 }
 
@@ -25,8 +33,6 @@ void _homectrl_reset_rxbuf (homectrl_ctx_t *ctx)
  */
 void homectrl_clear_packet (homectrl_ctx_t *ctx, uint8_t len)
 {
-	uint8_t i, d;
-
 	if (len == 0)
 		return;
 
@@ -35,15 +41,7 @@ void homectrl_clear_packet (homectrl_ctx_t *ctx, uint8_t len)
 		_homectrl_reset_rxbuf(ctx);
 		return;
 	}
-	
-	d = ctx->rxbuf_len - len;
-
-	for (i=0; i<d; i++)
-	{
-		ctx->rxbuf[i] = ctx->rxbuf[d+i];
-	}
-
-	ctx->rxbuf_len = d;
+	_homectrl_align_rxbuf (ctx);
 }
 
 
@@ -69,26 +67,109 @@ void _homectrl_align_rxbuf (homectrl_ctx_t *ctx)
 		}
 	}
 
-	if (pre_found)
-	{
-		ctx->rxbuf_len -= pre_offset;
-
-		for (i=0; i<ctx->rxbuf_len; i++)
-		{
-			ctx->rxbuf[i] = ctx->rxbuf[i+pre_offset];
-		}
-		
-		if (ctx->rxbuf_len < sizeof(homectrl_hdr_t))
-			return; /* not there yet... */
-
-	} else /* no luck. clear buffer, start from beginning */
+	if (!pre_found || pre_offset == ctx->rxbuf_len)
 	{
 		_homectrl_reset_rxbuf (ctx);
+		return;
 	}
+
+	for (i=0; i<ctx->rxbuf_len - pre_offset; i++)
+	{
+		ctx->rxbuf[i] = ctx->rxbuf[i+pre_offset];
+	}
+	ctx->rxbuf_len -= pre_offset;
+}
+
+/* append data to rxbuf. returns the amount of consumed data
+ */
+uint8_t homectrl_rx_fillbuf (homectrl_ctx_t *ctx, uint8_t *in_data, uint8_t len)
+{
+	uint8_t i=0;
+	for (i=0; i<len && ctx->rxbuf_len < sizeof(ctx->rxbuf); ctx->rxbuf_len++, i++)
+	{
+		ctx->rxbuf[ctx->rxbuf_len] = in_data[i];
+	}
+
+	return i;
 }
 
 
-uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
+/* new rx handler. function can be routinely called in the main() loop */
+void homectrl_rx_handler (homectrl_ctx_t *ctx)
+{
+	uint8_t expect_len = 0;
+	homectrl_hdr_t *hdr;
+
+	/* shift data in rxbuf so that the first byte is the preamble */
+	if (ctx->rxbuf[0] != HOMECTRL_PREAMBLE)
+	{
+		_homectrl_align_rxbuf(ctx);
+	}
+
+	if (ctx->rxbuf_len < sizeof(homectrl_hdr_t))
+		return; /* minimum size not yet reached */
+	
+	hdr = (homectrl_hdr_t *) ctx->rxbuf;
+	expect_len = homectrl_pktlen (hdr->type, ctx->rxbuf);
+	if (expect_len == 0)
+	{
+		/* also clears unknown packets - e.g. on bootloader */
+		_homectrl_align_rxbuf(ctx);
+		return;
+	}
+	
+	if (expect_len <= ctx->rxbuf_len)
+	{
+		uint8_t expect_crc8;
+		expect_crc8 = homectrl_crc_packet (ctx->rxbuf, expect_len);
+
+		if (expect_crc8 != hdr->crc)
+		{
+			//printf("\n\n *** PACKET DROPPED %02x %02x ***\n\n", expect_crc8, hdr->crc);
+			#if HOMECTRL_ON_MCU
+			// PORTB ^= _BV(PB5);
+			#endif
+			_homectrl_align_rxbuf(ctx);
+			return;
+		}
+	} else
+	{
+		return;
+	}
+
+	#if HOMECTRL_ON_MCU
+	PORTB ^= _BV(PB5);
+	#endif
+	
+	/* this is the default handler for common types. all other types need to be handled by the calling func */
+	switch (hdr->type)
+	{
+		case ha_type_dbg_echo_rq:
+			hdr->type = ha_type_dbg_echo_reply;
+			homectrl_echo_packet (ctx);
+			homectrl_clear_packet (ctx, expect_len);
+		break;
+	#ifdef HOMECTRL_ON_MCU
+		case ha_type_ctrl_rst:
+		{
+			homectrl_pkt_ctrl_rst_t *pkt_in = (homectrl_pkt_ctrl_rst_t *) ctx->rxbuf;
+
+			if (pkt_in->magic != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M0)) break;
+			
+			homectrl_reset_mcu();
+			/* not reached */
+		}
+		break;
+	#endif
+		default:
+			homectrl_rx_handler_local (ctx);
+			homectrl_clear_packet (ctx, expect_len);
+			return; /* let it be handled by calling function */ 
+	}
+	return;
+}
+
+uint8_t homectrl_rx_handler_old (homectrl_ctx_t *ctx)
 {
 	static uint8_t init_done = 0;
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
@@ -186,17 +267,12 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	#ifdef HOMECTRL_ON_MCU
 		case ha_type_ctrl_rst:
 		{
-			/* do nothing if compiled for the bootloader */
 			homectrl_pkt_ctrl_rst_t *pkt_in = (homectrl_pkt_ctrl_rst_t *) ctx->rxbuf;
 
 			if (pkt_in->magic != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M0)) break;
 			
-			_homectrl_reset_rxbuf(ctx);
-			cli();
-			wdt_disable();
-			wdt_reset();
-			wdt_enable(WDTO_15MS);
-			while(23) asm volatile ("nop");
+			homectrl_reset_mcu();
+			/* not reached */
 		}
 		break;
 	#endif

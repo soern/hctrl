@@ -28,7 +28,7 @@
 
 
 /* interval in ms for prio X messages */
-#define HOMECTRL_TX_INTERVAL_P0 41
+#define HOMECTRL_TX_INTERVAL_P0 61
 #define HOMECTRL_TX_INTERVAL_P1 157
 #define HOMECTRL_TX_INTERVAL_P2 421
 #define HOMECTRL_TX_INTERVAL_P3 3701

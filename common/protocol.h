@@ -90,7 +90,7 @@ typedef struct
 	homectrl_pres_data_t  pres;
 	homectrl_temp_data_t  temp;
 } homectrl_pkt_hpt_t;
-/*** relaisctrl: new stuff June 2022 ***/
+
 /* homectrl_pkt_relaisset_t: command to actuate 2 relais at a time */
 typedef struct
 {
