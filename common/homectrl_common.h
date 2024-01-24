@@ -64,6 +64,10 @@ typedef struct
 
 	uint8_t rxbuf_len;
 	uint8_t config;
+#if HOMECTRL_ON_HOST
+	/* application context data, used on host applications only */
+	void *app_ctx;
+#endif
 } homectrl_ctx_t;
 
 void homectrl_init (homectrl_ctx_t *ctx);

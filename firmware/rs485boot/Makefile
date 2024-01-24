@@ -1,6 +1,6 @@
 PROJECTNAME = nakkaloader485
 
-FW_VER_MINOR := 1
+FW_VER_MINOR := 2
 FW_VER_MAJOR := 0
 
 # timeout in seconds

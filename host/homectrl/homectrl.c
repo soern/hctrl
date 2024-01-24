@@ -571,17 +571,9 @@ int main (int ac, char *av[])
 				
 				if (rv > 0)
 				{
-					printf ("rxbuf len old %u\n", ctx.rxbuf_len);
 					homectrl_rx_fillbuf (&ctx, readbuf, rv);
-					printf ("rxbuf len new %u\n", ctx.rxbuf_len);
 				}
-				while (ctx.rxbuf_len > 0)
-				{
-					printf ("rxbuf len pre-handler %u\n", ctx.rxbuf_len);
-					dump_packet (ctx.rxbuf_len, ctx.rxbuf);
-					homectrl_rx_handler (&ctx);
-					printf ("rxbuf len post-handler %u\n", ctx.rxbuf_len);
-				}
+				homectrl_rx_handler (&ctx);
 
 				#if 0
 

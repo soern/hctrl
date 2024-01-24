@@ -281,105 +281,31 @@ void hctrl_dump_pkt (uint8_t *buf, size_t len)
  * 0 on recoverable errors and positive value if bytes have been consumed
  */
 
-int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
+//int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
+void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 {
-	int bytes_processed = -1;
-	homectrl_hdr_t *hdr = (homectrl_hdr_t *) buf;
+	homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx->rxbuf;
+	uint8_t *buf = ctx->rxbuf;
 	static int e_count = 0;
-	
-	static int expect_len = 0;
+	bl_host_ctx_t *hc = ctx->app_ctx;
 
-	if (len < sizeof(homectrl_hdr_t))
-		return 0;
-	
-	/* data without preamble -> garbled packet, or started reading in the middle of ongoing transmission */
-	if (hdr->pre != HOMECTRL_PREAMBLE)
-	{
-		int i=1;
-
-		for (i=1; i<len; i++)
-		{
-			if (buf[i] == HOMECTRL_PREAMBLE)
-				break;
-		}
-		return i; /* consume all bytes until preamble */
-	}
-	
-	/* we've got a preamble - attempt to match */
-	expect_len = homectrl_pktlen (hdr->type, buf);
-	if (expect_len == 0)
-		return 1; /* type is unknown - consume preamble and try again */
-
-	if (expect_len <= len)
-	{
-	/* packet complete */
-		uint8_t expect_crc8;
-		expect_crc8 = homectrl_crc_packet (buf, expect_len);
-
-		if (expect_crc8 != hdr->crc)
-		{
-			dbg ("CRC8 mismatch: expected %02x, got %02x", expect_crc8, hdr->crc);
-			hctrl_dump_pkt (buf, expect_len);
-			return 1; /* still only consume 1 byte - maybe this wasn't a hctrl packet at all */
-		}
-	} else if (expect_len < len)
-	{
-		/* not yet the expected len - don't consume anything, but wait until more data is read */
-		return 0;
-	}
-
-	/*** if we're here, we've received a valid packet of a known type ***/
 	switch (hdr->type)
 	{
 		case ha_type_dbg_str:
 		case ha_type_dbg:
 		{
-			const size_t raw_hdr_size = sizeof(homectrl_pkt_dbg_str_t) - sizeof(((homectrl_pkt_dbg_str_t *) 0)->data);
 			homectrl_pkt_dbg_str_t *hp;
 			char dbg_str[1024];
-
-			if (len < raw_hdr_size)
-				return 1;
-
-			if (len == raw_hdr_size)
-			{
-				dbg("received empty debug pkt\n");
-				return 1;
-			}
-
-			hp = (homectrl_pkt_dbg_str_t *) buf;
+			hp = (homectrl_pkt_dbg_str_t *) ctx->rxbuf;
 
 			memset (dbg_str, 0x00, sizeof(dbg_str));
 			strncpy (dbg_str, (char *) hp->data, MIN(sizeof(dbg_str), hp->len));
-
-
 			
 			dbg ("received dbg msg: '%s'", dbg_str);
-			bytes_processed = raw_hdr_size + hp->len;
 		}
 		break;
 		case ha_type_dbg_echo_reply:
 		case ha_type_dbg_echo_rq:
-		{
-			uint8_t crc;
-			homectrl_pkt_dbg_echo_t *ec = (homectrl_pkt_dbg_echo_t *) buf;
-
-			if (len < sizeof(homectrl_pkt_dbg_echo_t))
-			{
-				dbg ("received too short echo packet. rxlen = %zu\n", len);
-				return 1;
-			}
-			crc = homectrl_crc_packet ((uint8_t *) ec, sizeof(homectrl_pkt_dbg_echo_t));
-			
-			dbg ("echo packet: src %02x, data %02x %02x %02x %02x   %02x %02x %02x %02x, ... %02x %02x chk: %02x [%s]",
-				ec->hdr.id, 
-				ec->data[7], ec->data[6], ec->data[5], ec->data[4],
-				ec->data[3], ec->data[2], ec->data[1], ec->data[0],
-				ec->hdr.crc,
-				buf[5], buf[6],
-				((ec->hdr.crc == crc) ? "\033[1;32mOK\033[0m" : "\033[1;31m**ERROR**\033[0m"));
-			bytes_processed = sizeof(homectrl_pkt_dbg_echo_t);
-		}
 		break;
 
 		case ha_type_swstat:
@@ -387,30 +313,7 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 
 		case ha_type_devinfo:
 		{
-			uint8_t crc;
 			homectrl_pkt_devinfo_t *di = (homectrl_pkt_devinfo_t *) buf;
-
-
-			if (len < sizeof(homectrl_pkt_devinfo_t))
-			{
-				dbg ("received too short devinfo packet. rxlen = %zu, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
-				hctrl_dump_pkt (buf, len);
-				return 1;
-			}
-			crc = homectrl_crc_packet ((uint8_t *) di, sizeof(homectrl_pkt_devinfo_t));
-			if (crc != di->hdr.crc)
-			{
-				dbg ("wrong crc! expected %02x, got %02x", crc, di->hdr.crc);
-				bytes_processed = sizeof(homectrl_pkt_devinfo_t);
-				break;
-			}
-			
-			if (di->hdr.id == hc->ctx->my_addr && di->mode == 1)
-			{
-				dbg("target matches - sending init command to let them know the host is here");
-				hc->seen_target = 1;
-				bl_init_remote(hc);
-			}
 
 			dbg ("devinfo packet: src %02x, mode %s, version %u.%u, uptime %u hr %um %us, chk: %02x",
 				di->hdr.id,
@@ -422,8 +325,12 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 				di->uptime_s,
 				di->hdr.crc);
 			
-			bytes_processed = sizeof(homectrl_pkt_devinfo_t);
+			if (di->hdr.id != ctx->my_addr && di->mode == 1)
+				break;
 
+			dbg("target matches - sending init command to let them know the host is here");
+			hc->seen_target = 1;
+			bl_init_remote(hc);
 
 			bl_push_page (hc);
 			bl_request_crc (hc);
@@ -463,7 +370,6 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 					dbg("unknown error code received: %02x", pkt->errornum);
 					break;
 			}
-			bytes_processed = sizeof(bl485_error_t);
 		}
 		break;
 
@@ -482,40 +388,19 @@ int hctrl_parse_pkt (uint8_t *buf, ssize_t len, bl_host_ctx_t *hc)
 				dbg("CRC WRONG - expected %04x, received %04x", hc->expect_crc16, pkt->crc16);
 				bl_push_page (hc);
 			}
-			bytes_processed = sizeof(bl485_crc_page_t);
 		}
 		break;
 		
 		/* packet that this program doesn't care about */
 		default:
 		{
-			char s[1024];
-			int i, k=1;
-			memset (s, '\0', sizeof(s));
-			
-			for (i=0; i<sizeof(s)-1 && k<len; i += 3, k++)
-			{
-				if (buf[k] == HOMECTRL_PREAMBLE)
-				{
-					k--;
-					break;
-				}
-				snprintf (&s[i], 4, "%02x ", buf[k]);
-			}
-
-			dbg ("received unknown packet, totallen %zu, proclen %i: %s", len, k+1, s);
-			bytes_processed = 1; /* forward-iterate parent caller by 1 byte, let them attempt another time... */
+			dbg ("received unknown packet type 0x%x from 0x%x", hdr->type, hdr->id);
 		}
 		break;
 	}
-
-	return bytes_processed;
 }
 
 
-void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
-{
-}
 
 void portname_to_clientname (char *clientname, char *portname)
 {
@@ -618,6 +503,7 @@ int main (int ac, char *av[])
 	}
 	printf("using device %s\n", portname);
 	hc.ctx = &ctx;
+	ctx.app_ctx = &hc;
 	homectrl_host_serial_init (&hc, portname);
 	
 	bl_reset_target (&hc);
@@ -626,29 +512,21 @@ int main (int ac, char *av[])
 
 	while (42)
 	{
-		static size_t buflen = 0;
-		static size_t readpos = 0;
-		size_t readmax = sizeof(ctx.rxbuf) - buflen;
-		int rv;
 		ssize_t n;
+		uint8_t readbuf[1024];
 
-		n = read (hc.serial_fd, &ctx.rxbuf[readpos], readmax);
-		
+		n = read (hc.serial_fd, readbuf, sizeof(readbuf));
 		if (n < 0 && n != EAGAIN)
 		{
-			err ("read returned %s (0x%zX)\n", strerror_l(rv, NULL), n);
+			err ("read returned %s (0x%zX)\n", strerror_l(n, NULL), n);
 			return - __LINE__;
 		}
-
-		buflen += n;
-		while (n > 0 && (rv = hctrl_parse_pkt (ctx.rxbuf, buflen, &hc)))
+		if (n > 0)
 		{
-			memmove (ctx.rxbuf, &ctx.rxbuf[rv], sizeof(ctx.rxbuf)-rv);
-			readpos = buflen - rv;;
-			buflen -= rv;
-
-			assert (readpos < sizeof(ctx.rxbuf));
+			homectrl_rx_fillbuf (&ctx, readbuf, n);
 		}
+		homectrl_rx_handler (&ctx);
+
 
 		if (hc.page_num * hc.page_size >= hc.file_size)
 		{
