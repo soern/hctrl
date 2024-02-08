@@ -26,6 +26,19 @@
 #define UART_TX_PRE (PORTC |= (_BV(PC3)));     (PORTB |= (_BV(PB5)))
 #define UART_TX_POST (PORTC &= ~(_BV(PC3)));   (PORTB &= (~(_BV(PB5))))
 
+typedef struct
+{
+	uint8_t address;
+	union
+	{
+		uint8_t pir_config;
+		uint8_t pir0:1,
+			pir1:1,
+			pir2:1,
+			pir3:1;
+	};
+} switchctrl_config_t;
+
 /* PIR config byte eeprom offset
  *
  * PIR config is a bitmask:

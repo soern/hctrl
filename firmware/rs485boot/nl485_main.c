@@ -33,18 +33,12 @@
 #include <homectrl_common.h>
 #include "time.h"
 
-#define WRITEGUARD_UNLOCKED 0x8491
-
-
 static void (*app_ptr)(void) = (void *)0x0000;
 static uint8_t pdata[SPM_PAGESIZE];
 
 extern void homectrl_rx_handler_local (homectrl_ctx_t *);
 int8_t seen_host = 0;
 uint16_t current_page = 0;
-
-/* safeguard values to prevent accidental write */
-uint16_t write_guard = 0x0000;
 
 #define SGUARD_FILLPAGE    0x01
 #define SGUARD_TXCRC16     0x02
@@ -89,8 +83,6 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 		/* fallthrough if rv == 2 */
 
 		case ha_bl485_crc_page:
-			//PORTB ^= _BV(PB5); 
-			//_delay_ms(30);
 			bl485_tx_crc16 (ctx);
 			state_guard |= SGUARD_TXCRC16;
 		break;
@@ -211,12 +203,14 @@ static void bl485_boot_app ( void )
 	
 
 	#if (MCU == atmega328p) || (MCU == atmega168)
-	MCUCR = _BV(IVCE);
+	MCUCR |= _BV(IVCE);
 	MCUCR = 0x00;
 	#endif
 	
+	MCUSR &= ~(1 << WDRF);
+	wdt_disable();
 	/* sort of failsafe in case the app is fried */
-	wdt_enable (WDTO_2S);
+	//wdt_enable (WDTO_8S);
 
 
 	app_ptr();
@@ -266,14 +260,14 @@ int main (void)
 	seen_host = 0;
 	
 	/* WDT reset flag clear */
-	MCUSR &= ~(1 << WDRF);
+	MCUSR &= ~(_BV(WDRF));
 	wdt_disable();
 	
 	cli();
 	/* move interrupt vector table to bootloader section */
 	#if (MCU == atmega328p) || (MCU == atmega168)
 	MCUCR = _BV(IVCE);
-	MCUCR = (1<<IVSEL);
+	MCUCR = _BV(IVSEL);
 	#else
 		#error MCU not defined, edit the makefile.
 	#endif

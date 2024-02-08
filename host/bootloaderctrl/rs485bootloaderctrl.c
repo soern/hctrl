@@ -89,9 +89,10 @@ int set_interface_attribs (int serial_fd, int speed, int parity)
 	tty.c_iflag &= ~(IGNBRK | INLCR | ICRNL);         // ignore breaks, disable NL/CR translation and vice versa, 
 	tty.c_lflag = 0;                // no signaling chars, no echo,
 	// no canonical processing
-	tty.c_oflag = 0;                // no remapping, no delays
+	//tty.c_oflag = 0;                // no remapping, no delays
+	tty.c_oflag = ~(OPOST | OFILL | OLCUC | ONCLR | NLDLY);
 	tty.c_cc[VMIN]  = 0;            // read doesn't block
-	tty.c_cc[VTIME] = 4;            // 0.5 seconds read timeout
+	tty.c_cc[VTIME] = 5;            // 0.5 seconds read timeout
 
 	tty.c_iflag &= ~(IXON | IXOFF | IXANY); // shut off xon/xoff ctrl
 

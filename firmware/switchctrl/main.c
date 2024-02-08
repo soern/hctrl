@@ -47,9 +47,6 @@
 #define SWITCHMSK (_BV(PD6) | _BV(PD5) | _BV(PD4) | _BV(PD3))
 #define MYUBBR 16
 
-#define D0 PORTB &= ~(_BV(PB5))
-#define D1 PORTB |= (_BV(PB5))
-
 static uint8_t select_block = 0;
 static uint8_t pir_config = 0x00;
 static uint8_t portb_select_pins = 0x00;
@@ -65,26 +62,6 @@ void homectrl_tx_enable()
 void homectrl_rx_enable()
 {
 	PORTC &= ~(_BV(PC3));
-}
-
-
-void powerdown_sequence ()
-{
-	return;
-	_delay_ms(10);
-	clock_prescale_set(clock_div_128);
-
-	DDRB = 0x00;
-	PORTB = 0x00;
-
-	DDRD = 0x00;
-	PORTD = 0x00;
-
-	cli();
-	sleep_enable();
-	sleep_bod_disable();
-	power_all_disable();
-	sleep_cpu();
 }
 
 
@@ -221,7 +198,10 @@ int main(void)
 
 	MCUSR &= ~(_BV(WDRF));
 	MCUCR |= _BV(IVCE);
-	MCUCR &= ~(_BV(IVSEL));
+	MCUCR  = 0x00;
+	//MCUCR &= ~(_BV(IVSEL));
+	// DBG LED
+	DDRB |= _BV(PB5);
 
 	/* Block select outputs: Lower left PD7, PB0 .. PB4, lower right: PC0, PC1 */
 	portb_select_pins |= (_BV(PB0));
@@ -239,7 +219,7 @@ int main(void)
 
 	/* Inputs: PD3..PD7, PB0 */
 	DDRD &= ~(_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6));
-	PORTD |= (_BV(PD3) | _BV(PD4) | _BV(PB5) | _BV(PD6));
+	PORTD |= (_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6));
 
 	/* RS485 ~read_enable / tx_enable on PD3. set to output and disable */
 	DDRC |= (_BV(PC3));
@@ -253,8 +233,6 @@ int main(void)
 	/* pin change interrupts */
 	PCMSK2 |= _BV(PCINT19) | _BV(PCINT20) | _BV(PCINT21) | _BV(PCINT22);
 
-	// DBG LED
-	DDRB |= _BV(PB5);
 	
 	homectrl_init (&ctx);
 
@@ -263,18 +241,15 @@ int main(void)
 	//uart_init(BAUD_CALC(57600));
 	uart_init(UART_BAUD_SELECT(57600,F_CPU)); // 8n1 transmission is set as default
 
-	wdt_enable (WDTO_2S);
-	
+	wdt_enable (WDTO_8S);
 	
 	sei();
 
-
 	ow_temp_init();
-
 
 	tw_init (TW_FREQ_100K, true);
 
-	homectrl_tx_devinfo (&ctx, 0, time_get_s(), time_get_m(), time_get_uptime_h());
+	homectrl_tx_devinfo (&ctx, pir_config, time_get_s(), time_get_m(), time_get_uptime_h());
 
 
 	/*
@@ -288,7 +263,7 @@ int main(void)
 		adc_tick();
 		switch_task();
 		swctrl_tick(&ctx);
-		ow_temp_tick(&ctx);
+		// ow_temp_tick(&ctx);
 		homectrl_rx_handler(&ctx);
 
 		wdt_reset();

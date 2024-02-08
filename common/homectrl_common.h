@@ -48,13 +48,13 @@
 #define HCTRL_CONFIG_DEFAULT 0x00
 
 /* convenience funcs to enable/disable config settings */
-#define homectrl_set_broadcast (ctx, flag) (flag) ? \
+#define homectrl_set_broadcast(ctx,flag) (flag) ? \
 	(ctx)->config |= HCTRL_CONFIG_BCAST : \
 	(ctx)->config &= ~(HCTRL_CONFIG_BCAST)
 
-#define homectrl_set_promisc (ctx, flag) (flag) ? \
-	(ctx)->config |= HCTRL_CONFIG_PROMISC : \
-	(ctx)->config &= ~(HCTRL_CONFIG_PROMISC)
+#define homectrl_set_promisc(c,f) ((f) ?        \
+	(c)->config |= HCTRL_CONFIG_PROMISC :   \
+	(c)->config &= ~(HCTRL_CONFIG_PROMISC))
 
 
 typedef struct

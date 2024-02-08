@@ -3,8 +3,8 @@ PROJECTNAME = nakkaloader485
 FW_VER_MINOR := 2
 FW_VER_MAJOR := 0
 
-# timeout in seconds
-BL_TIMEOUT_S := 10
+# timeout in seconds. should be smaller than watchdog timeout (8s)
+BL_TIMEOUT_S := 6
 
 SRC := nl485_main.c 
 # SRC += time.c

@@ -336,6 +336,7 @@ int main (int ac, char *av[])
 	strcpy (portname, "/dev/ttyUSB0");
 
 	homectrl_init (&ctx);
+	ctx.config |= HCTRL_CONFIG_PROMISC;
 	ctx.my_addr = 0xff;
 	
 	while ((opt = getopt(ac, av, "a:d:Dh:n:p:t:r:mf:R")) != -1)
@@ -524,6 +525,7 @@ int main (int ac, char *av[])
 			break;
 			case 'R':
 				homectrl_gen_reset(&ctx, (uint8_t *) pkt, hdr->id);
+				pkt_len = homectrl_pktlen (hdr->type, (uint8_t *) pkt);
 			break;
 			case 'm':
 				dump_mode = 1;
