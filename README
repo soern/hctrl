@@ -11,14 +11,29 @@ common functionality and headers for hostware and firmware, e.g.
 homectrl protocol definitions and protocol stack
 
 /host/
-includes host software, i.e. software tools run in a linux
-environment
+includes host software, i.e. software tools run in a linux environment.
+
+/host/homectrl/
+This path holds the host homectrl tool. The homectrl tool is a universal debug
+tool to dump packets or send arbitrary packets to a remote device.
+
+/host/bootloaderctrl/
+The bootloaderctrl tool can be used to flash remote devices.
+
+/host/mdrop/
+mdrop is a utility that forwards messages from homectrl devices to a MQTT compliant server.
+
+/host/common/
+This path holds files for host utilities.
 
 /firmware/
 holds all firmware and adjacent third-party libraries
 
 /firmware/common/
 common functionality utilized from all firmware
+
+/firmware/bootloader/
+
 
 /firmware/lib/
 third-party libraries utilized from firmware
@@ -32,20 +47,19 @@ may have deviating licenses. Please refer to respective license infor-
 mation supplied with relevant third-party software.
 
 
-Copyright (C) 2020-2023 Sören Heisrath <soeren at surname dot org>
+Copyright (C) 2020-2024 Sören Heisrath <soeren at surname dot org>
 This file is part of the homectrl system.
 
 The homectrl system is free software; you can redistribute it and/or
-modify it under the terms of the GNU Lesser General Public
-License as published by the Free Software Foundation; either
-version 2.1 of the License, or (at your option) any later version.
+modify it under the terms of the GNU General Public
+License version 3 as published by the Free Software Foundation.
 
 The homectrl system is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-Lesser General Public License for more details.
+General Public License for more details.
 
-You should have received a copy of the GNU Lesser General Public
+You should have received a copy of the GNU General Public
 License along with the homectrl system; if not, see
 <https://www.gnu.org/licenses/>.
 

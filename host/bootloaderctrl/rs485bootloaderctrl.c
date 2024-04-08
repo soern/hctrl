@@ -1,17 +1,17 @@
-/* Copyright (C) 2020-2023 Sören Heisrath <forename at surname dot org>
+/* Copyright (C) 2020-2024 Sören Heisrath <forename at surname dot org>
  * This file is part of the homectrl system.
  *
  * The homectrl system is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
+ * modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
+ * version 3 of the License, or (at your option) any later version.
  *
  * The homectrl system is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * General Public License for more details.
  *
- * You should have received a copy of the GNU Lesser General Public
+ * You should have received a copy of the GNU General Public
  * License along with the homectrl system; if not, see
  * <https://www.gnu.org/licenses/>.
  *
@@ -90,7 +90,7 @@ int set_interface_attribs (int serial_fd, int speed, int parity)
 	tty.c_lflag = 0;                // no signaling chars, no echo,
 	// no canonical processing
 	//tty.c_oflag = 0;                // no remapping, no delays
-	tty.c_oflag = ~(OPOST | OFILL | OLCUC | ONCLR | NLDLY);
+	tty.c_oflag = ~(OPOST | OFILL | OLCUC | ONOCR | NLDLY);
 	tty.c_cc[VMIN]  = 0;            // read doesn't block
 	tty.c_cc[VTIME] = 5;            // 0.5 seconds read timeout
 
@@ -326,8 +326,15 @@ void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
 				di->uptime_s,
 				di->hdr.crc);
 			
-			if (di->hdr.id != ctx->my_addr && di->mode == 1)
+			if (di->hdr.id != ctx->my_addr)
 				break;
+
+			if (di->mode == 0)
+			{
+				dbg("target is alive and in normal mode. resetting...");
+				bl_reset_target(hc);
+				break;
+			}
 
 			dbg("target matches - sending init command to let them know the host is here");
 			hc->seen_target = 1;

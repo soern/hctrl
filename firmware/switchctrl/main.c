@@ -1,17 +1,17 @@
-/* Copyright (C) 2020-2023 Sören Heisrath <forename at surname dot org>
+/* Copyright (C) 2020-2024 Sören Heisrath <forename at surname dot org>
  * This file is part of the homectrl system.
  *
  * The homectrl system is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
+ * modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
+ * version 3 of the License, or (at your option) any later version.
  *
  * The homectrl system is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * General Public License for more details.
  *
- * You should have received a copy of the GNU Lesser General Public
+ * You should have received a copy of the GNU General Public
  * License along with the homectrl system; if not, see
  * <https://www.gnu.org/licenses/>.
  *
@@ -57,12 +57,16 @@ extern void homectrl_rx_enable();
 
 void homectrl_tx_enable()
 {
-	PORTC |= _BV(PC3);
+#ifndef RS485_EN_PIN
+	#error "RS485_EN_PIN not defined. Did you forget to specify a targetboard?"
+#endif
+	RS485_EN_PORT |= _BV(RS485_EN_PIN);
 }
 void homectrl_rx_enable()
 {
-	PORTC &= ~(_BV(PC3));
+	RS485_EN_PORT &= ~(_BV(RS485_EN_PIN));
 }
+
 
 
 ISR(PCINT2_vect)
@@ -188,6 +192,33 @@ void read_pir_config ()
 	}
 }
 
+static int uart_print (char c, FILE *s)
+{
+	uart_putc(c);
+	return 0;
+}
+
+void _rx_uart(homectrl_ctx_t *ctx)
+{
+	unsigned int rv;
+	rv = uart_getc();
+
+	if (rv & UART_NO_DATA)
+		return; /* done or empty */
+
+	if (ctx->rxbuf_len >= sizeof(ctx->rxbuf))
+		return;
+
+	ctx->rxbuf[ctx->rxbuf_len] = (uint8_t) rv;
+	if (ctx->rxbuf_len == 0)
+	{
+		if (ctx->rxbuf[0] != HOMECTRL_PREAMBLE)
+			return; /* don't increment, wait until preamble is received */
+	}
+	ctx->rxbuf_len++;
+}
+
+
 
 int main(void)
 {
@@ -195,6 +226,8 @@ int main(void)
 	cli();
 	wdt_disable();
 	read_pir_config();
+	static FILE _stdout = FDEV_SETUP_STREAM(uart_print, NULL, _FDEV_SETUP_WRITE);
+	stdout = &_stdout;
 
 	MCUSR &= ~(_BV(WDRF));
 	MCUCR |= _BV(IVCE);
@@ -225,13 +258,14 @@ int main(void)
 	DDRC |= (_BV(PC3));
 	PORTC &= ~(_BV(PC3));
 	
-	/* TX pin */
-	DDRD |= _BV(PD1);
-	/* RX pin pullup */
-	PORTC &= _BV(PD0);
+	/* tx pin */
+	RS485_TX_DDR |= (_BV(RS485_TX_PIN));
+	/* rx pullup */
+	RS485_RX_DDR &= ~(_BV(RS485_RX_PIN));
+	RS485_RX_PORT |= _BV(RS485_RX_PIN);
 
-	/* pin change interrupts */
-	PCMSK2 |= _BV(PCINT19) | _BV(PCINT20) | _BV(PCINT21) | _BV(PCINT22);
+	/* pin change interrupts XXX 2024-04-07 */
+	//PCMSK2 |= _BV(PCINT19) | _BV(PCINT20) | _BV(PCINT21) | _BV(PCINT22);
 
 	
 	homectrl_init (&ctx);
@@ -260,12 +294,14 @@ int main(void)
 
 	while(23)
 	{
+
 		adc_tick();
 		switch_task();
 		swctrl_tick(&ctx);
 		// ow_temp_tick(&ctx);
+		_rx_uart(&ctx);
 		homectrl_rx_handler(&ctx);
-
 		wdt_reset();
+		
 	}
 }

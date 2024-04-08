@@ -127,7 +127,6 @@ void homectrl_rx_handler (homectrl_ctx_t *ctx)
 		{
 			//printf("\n\n *** PACKET DROPPED %02x %02x ***\n\n", expect_crc8, hdr->crc);
 			#if HOMECTRL_ON_MCU
-			// PORTB ^= _BV(PB5);
 			#endif
 			_homectrl_align_rxbuf(ctx);
 			return;
@@ -148,7 +147,7 @@ void homectrl_rx_handler (homectrl_ctx_t *ctx)
 	#ifdef HOMECTRL_ON_MCU
 		case ha_type_ctrl_rst:
 		{
-			homectrl_pkt_ctrl_rst_t *pkt_in = (homectrl_pkt_ctrl_rst_t *) ctx->rxbuf;
+			homectrl_pkt_ctrl_rst_t *pkt_in = (homectrl_pkt_ctrl_rst_t *) hdr;
 
 			if (pkt_in->magic != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M0)) break;
 			
