@@ -467,6 +467,7 @@ int main (int ac, char *av[])
 {
 	char portname[256];
 	uint32_t target_addr = 0;
+	int timeout_count = 0;
 	homectrl_pkt_dbg_echo_t pkt;
 	homectrl_ctx_t ctx;
 	bl_host_ctx_t hc;
@@ -548,6 +549,8 @@ int main (int ac, char *av[])
 			{
 				case state_expect_crc:
 					bl_request_crc(&hc);
+					// XXX 2024-04-10 trying new error recovery.
+					hc->mystate = state_flash_page;
 				break;
 				case state_expect_e_none:
 					bl_commit_page(&hc);

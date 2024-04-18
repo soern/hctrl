@@ -1,1 +1,25 @@
 rxhandler_local not used anywhere on host sw?
+
+
+*** bug ***: release event for wrong switch:
+
+	incorrect (switch 0/1 not pressed):
+	mdrop.c:       hctrl_parse_pkt:  363:      swstat packet: src e0, serial 93, data 7f ff ff ff, chk: 96 [ ok ]
+	mdrop.c:        mqtt_swctrl_tx:  219:      sending mqtt msg: rs485/e0/sw/7/3 = press
+	mdrop.c:       hctrl_parse_pkt:  363:      swstat packet: src e0, serial 94, data ff ff ff ff, chk: 36 [ ok ]
+	mdrop.c:        mqtt_swctrl_tx:  219:      sending mqtt msg: rs485/e0/sw/7/3 = release
+	mdrop.c:       hctrl_parse_pkt:  363:      swstat packet: src b0, serial 94, data ff ff ff ff, chk: dd [ ok ]
+	mdrop.c:        mqtt_swctrl_tx:  219:      sending mqtt msg: rs485/b0/sw/0/1 = release              
+	mdrop.c:       hctrl_parse_pkt:  363:      swstat packet: src b0, serial 94, data ff ff ff ff, chk: dd [ ok ] 
+
+	correct:
+	mdrop.c:       hctrl_parse_pkt:  363:      swstat packet: src b0, serial 7a, data ff ff ff ff, chk: b4 [ ok ]
+	mdrop.c:        mqtt_swctrl_tx:  219:      sending mqtt msg: rs485/b0/sw/1/0 = release
+
+
+*** bug ***: mdrop stops working after some time (no more data coming in on serial line)
+	buffer handling issue? waiting for preamble?
+	mdrop.c:       hctrl_parse_pkt:  262:      invalid preamble
+
+CRC check bogus?
+Release/press detection in mdrop broken?

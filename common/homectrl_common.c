@@ -20,6 +20,8 @@ void homectrl_init (homectrl_ctx_t *ctx)
 	ctx->my_addr = eeprom_read_byte (HOMECTRL_EEP_ADDR);
 #else
 	ctx->my_addr = 0x00;
+	ctx->rawdata_handler = NULL;
+	ctx->app_ctx = NULL;
 #endif
 }
 
@@ -125,9 +127,7 @@ void homectrl_rx_handler (homectrl_ctx_t *ctx)
 
 		if (expect_crc8 != hdr->crc)
 		{
-			//printf("\n\n *** PACKET DROPPED %02x %02x ***\n\n", expect_crc8, hdr->crc);
-			#if HOMECTRL_ON_MCU
-			#endif
+			/* CRC error */
 			_homectrl_align_rxbuf(ctx);
 			return;
 		}
@@ -310,5 +310,22 @@ void homectrl_tx_packet (uint8_t *data, uint8_t len)
 	for (i=0; i<len; i++)
 		_delay_us(200); 
 	homectrl_rx_enable();
+#endif
+}
+
+void homectrl_set_app_ctx (homectrl_ctx_t *ctx, void *app_ctx)
+{
+#if HOMECTRL_ON_HOST
+	ctx->app_ctx = app_ctx;
+#endif
+}
+
+void _homectrl_handle_error (homectrl_ctx_t *ctx, uint8_t *data, homectrl_error_cause_e err)
+{
+#if HOMECTRL_ON_HOST
+	if (ctx->rawdata_handler == NULL)
+		return;
+
+	ctx->rawdata_handler(ctx, data, err);
 #endif
 }

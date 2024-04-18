@@ -67,8 +67,6 @@ void homectrl_rx_enable()
 	RS485_EN_PORT &= ~(_BV(RS485_EN_PIN));
 }
 
-
-
 ISR(PCINT2_vect)
 {
 }
@@ -192,11 +190,6 @@ void read_pir_config ()
 	}
 }
 
-static int uart_print (char c, FILE *s)
-{
-	uart_putc(c);
-	return 0;
-}
 
 void _rx_uart(homectrl_ctx_t *ctx)
 {
@@ -226,8 +219,6 @@ int main(void)
 	cli();
 	wdt_disable();
 	read_pir_config();
-	static FILE _stdout = FDEV_SETUP_STREAM(uart_print, NULL, _FDEV_SETUP_WRITE);
-	stdout = &_stdout;
 
 	MCUSR &= ~(_BV(WDRF));
 	MCUCR |= _BV(IVCE);

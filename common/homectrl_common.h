@@ -56,8 +56,15 @@
 	(c)->config |= HCTRL_CONFIG_PROMISC :   \
 	(c)->config &= ~(HCTRL_CONFIG_PROMISC))
 
+typedef enum
+{
+	homectrl_error_none = 0x00,               /* no error */
+	homectrl_error_crc = 0x01,                /* crc mismatch */
+	homectrl_error_unknown_packettype = 0x02, /* unknown type */
+	homectrl_error_format = 0x04              /* packet formatting */
+} homectrl_error_cause_e;
 
-typedef struct
+typedef struct homectrl_ctx_s
 {
 	uint8_t my_addr;
 	uint8_t rxbuf[HOMECTRL_RXBUF_LEN];
@@ -67,8 +74,10 @@ typedef struct
 #if HOMECTRL_ON_HOST
 	/* application context data, used on host applications only */
 	void *app_ctx;
+	void (*rawdata_handler)(struct homectrl_ctx_s *, uint8_t *, homectrl_error_cause_e);
 #endif
 } homectrl_ctx_t;
+
 
 void homectrl_init (homectrl_ctx_t *ctx);
 void _homectrl_reset_rxbuf (homectrl_ctx_t *ctx);
@@ -76,6 +85,9 @@ void _homectrl_align_rxbuf (homectrl_ctx_t *ctx);
 void homectrl_rx_handler (homectrl_ctx_t *ctx);
 void homectrl_clear_packet (homectrl_ctx_t *ctx, uint8_t len);
 uint8_t homectrl_rx_fillbuf (homectrl_ctx_t *ctx, uint8_t *in_data, uint8_t len);
+void homectrl_set_app_ctx (homectrl_ctx_t *ctx, void *app_ctx);
+void _homectrl_handle_error (homectrl_ctx_t *ctx, uint8_t *data, homectrl_error_cause_e err);
+
 
 /* @brief returns full packet length from dynamic and static length packets */
 uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt);

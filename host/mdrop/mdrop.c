@@ -36,10 +36,6 @@
 #endif
 
 extern void homectrl_rx_handler_local (homectrl_ctx_t *);
-/* dummy */
-void homectrl_rx_handler_local (homectrl_ctx_t *ctx)
-{
-}
 
 /* debug output */
 int _dbg_file = 2;
@@ -239,225 +235,56 @@ void hctrl_dump_pkt (uint8_t *buf, size_t len)
 	dbg ("packet dump: %s", pstr);
 }
 
-int hctrl_parse_pkt (struct mosquitto *mqt, uint8_t *buf, ssize_t len)
+void homectrl_rawdata_handler_local (homectrl_ctx_t *ctx, uint8_t *data, homectrl_error_cause_e err)
 {
-	int bytes_processed = -1;
-	homectrl_hdr_t *hdr = (homectrl_hdr_t *) buf;
-	uint8_t expect_len = 0;
-	uint8_t expect_crc = 0;
-	int crc_correct = 0;
-
-	const char crc_wrong[] = "\033[31mFAIL\033[39m";
-	const char crc_ok[] = "\033[32m ok \033[39m";
-	const char *crc_s = crc_wrong;
-
-	if (len < sizeof(homectrl_hdr_t))
+	switch (err)
 	{
-		dbg ("not a hctrl message.\n");
-		return - __LINE__;
+		case homectrl_error_crc:
+			dbg ("CRC error\n");
+		break;
+		case homectrl_error_unknown_packettype:
+			dbg ("unknown packet type\n");
+		break;
+		case homectrl_error_format:
+			dbg ("packet format error\n");
+		break;
+		case homectrl_error_none:
+		break;
+
+		default:
+			dbg ("error with unhandled cause\n");
+			return;
 	}
+}
 
-	if (hdr->pre != HOMECTRL_PREAMBLE)
-	{
-		dbg ("invalid preamble.\n");
-		return 1; 
-	}
-	
-	expect_len = homectrl_pktlen (hdr->type, buf);
-
-	if (expect_len != 0 && expect_len <= len)
-	{
-	/* packet complete */
-		expect_crc = homectrl_crc_packet (buf, expect_len);
-
-		if (expect_crc == hdr->crc)
-		{
-			crc_correct = 1;
-			crc_s = crc_ok;
-		} else
-		{
-			dbg ("CRC mismatch: expected %02x, got %02x", expect_crc, hdr->crc);
-		}
-	} else if (expect_len < len)
-	{
-	/* not yet the expected len */
-		return 0;
-	}
+void homectrl_rx_handler_local (homectrl_ctx_t *c)
+{
+	homectrl_hdr_t *hdr = (homectrl_hdr_t *) c->rxbuf;
+	struct mosquitto *mqt = c->app_ctx;
 
 	switch (hdr->type)
 	{
-		case ha_type_dbg_str:
-		case ha_type_dbg:
-		{
-			const size_t raw_hdr_size = sizeof(homectrl_pkt_dbg_str_t) - sizeof(((homectrl_pkt_dbg_str_t *) 0)->data);
-			homectrl_pkt_dbg_str_t *hp;
-			char dbg_str[1024];
-
-			if (len < raw_hdr_size)
-				return - __LINE__;
-
-			if (len == raw_hdr_size)
-			{
-				dbg("received empty debug pkt\n");
-				return - __LINE__;
-			}
-
-			hp = (homectrl_pkt_dbg_str_t *) buf;
-
-			memset (dbg_str, 0x00, sizeof(dbg_str));
-			strncpy (dbg_str, (char *) hp->data, MIN(sizeof(dbg_str), hp->len));
-
-
-			
-			dbg ("received dbg msg: '%s'", dbg_str);
-			bytes_processed = raw_hdr_size + hp->len;
-		}
-		break;
-
-		case ha_type_devinfo:
-		{
-			homectrl_pkt_devinfo_t *di = (homectrl_pkt_devinfo_t *) buf;
-
-			if (len < sizeof(homectrl_pkt_devinfo_t))
-			{
-				dbg ("received too short devinfo packet. rxlen = %zu, expect len %zu\n", len, sizeof(homectrl_pkt_devinfo_t));
-				hctrl_dump_pkt (buf, len);
-				return - __LINE__;
-			}
-
-
-
-			dbg ("devinfo packet: src %02x, mode %s, version %u.%u, uptime %u hr %um %us, chk: %02x [%s]",
-				di->hdr.id,
-				(di->mode == 1) ? "bootloader": "normal",
-				di->ver_major,
-				di->ver_minor,
-				di->uptime_h,
-				di->uptime_m,
-				di->uptime_s,
-				di->hdr.crc,
-				crc_s);
-			
-			bytes_processed = sizeof(homectrl_pkt_devinfo_t);
-		}
-		break;
-
 		case ha_type_swstat:
 		{
-			uint8_t crc;
-			homectrl_pkt_swstat_t *st = (homectrl_pkt_swstat_t *) buf;
+			homectrl_pkt_swstat_t *st = (homectrl_pkt_swstat_t *) c->rxbuf;
 
-			if (len < sizeof(homectrl_pkt_swstat_t))
-			{
-				dbg ("received to short swstat packet. rxlen = %zu\n", len);
-				return - __LINE__;
-			}
+			dbg ("swstat packet: src %02x, serial %02x, data %02x %02x %02x %02x, chk: %02x",
+				st->hdr.id, st->ser, st->sw_stat[3], st->sw_stat[2], st->sw_stat[1], st->sw_stat[0], st->hdr.crc);
 
-
-
-			crc = homectrl_crc_packet ((uint8_t *) st, sizeof(homectrl_pkt_swstat_t));
-
-			if (crc == expect_crc)
-				crc_s = crc_ok;
-			
-			dbg ("swstat packet: src %02x, serial %02x, data %02x %02x %02x %02x, chk: %02x [%s]",
-				st->hdr.id, st->ser, st->sw_stat[3], st->sw_stat[2], st->sw_stat[1], st->sw_stat[0], st->hdr.crc,
-				crc_s);
-
-			if (crc_correct)
-			{
-				mqtt_swctrl_tx (mqt, st);
-			}
-			bytes_processed = sizeof(homectrl_pkt_swstat_t);
+			mqtt_swctrl_tx (mqt, st);
 		}
 		break;
 
 		case ha_type_temp:
 		{
-			const size_t raw_hdr_size = sizeof(homectrl_pkt_temp_t) - sizeof(((homectrl_pkt_temp_t *) 0)->data);
-			homectrl_pkt_temp_t *hp;
-			
-			if (len < sizeof(homectrl_pkt_temp_t))
-			{
-				dbg ("received to short temp reportpacket. rxlen = %zu\n", len);
-				return - __LINE__;
-			}
-			
-			hp = (homectrl_pkt_temp_t *) buf;
-			if (len == raw_hdr_size)
-			{
-				dbg ("received empty treport. rxlen = %zu, id = 0x%02X\n", len, hdr->id);
-				return - __LINE__;
-			}
-			#if 0
-			
-			if (len != raw_hdr_size + (hp->len * sizeof(homectrl_temp_data_t)))
-			{
-				err ("len field (%u) in treport not matching received packet len (%u). id = 0x%02X", hp->len, len, hdr->id);
-				return - __LINE__;
-			}
-			#endif
-
-			#if 0
-			for (i = 0; i<hp->len; i++)
-			{
-				dbg ("treport id = %02x, #%u (%04x) %3.4f", hdr->id, i, hp->data[i], (hp->data[i] * 0.1f));
-			}
-			#endif
-			if (expect_crc == hdr->crc)
-				mqtt_treport_tx (mqt, hp);
-
-			bytes_processed = sizeof(homectrl_pkt_temp_t);
-
+			homectrl_pkt_temp_t *hp = (homectrl_pkt_temp_t *) c->rxbuf;
+			mqtt_treport_tx (mqt, hp);
 		}
 		break;
 
-		case ha_bl485_commit_page:
-		case ha_bl485_init:
-		case ha_bl485_boot:
-		case ha_bl485_error:
-		case ha_bl485_fill_page:
-		case ha_bl485_crc_page:
-		{
-			char data_str[1024];
-			int i, k=sizeof(homectrl_hdr_t);
-			memset (data_str, '\0', sizeof(data_str));
-
-			for (i=0; i<sizeof(data_str)-1 && k<len; i+=3)
-			{
-				snprintf (&data_str[i], 4, "%02x ", buf[k++]);
-			}
-			dbg ("bl485 packet, type = %02x, crc %s, data = %s", hdr->type, crc_s, data_str);
-			bytes_processed = expect_len;
-		}
-		break;
-
-		default: /* unknown packet, collision, etc. Try to walk forward to the next (likely) preamble */
-		{
-			char s[1024];
-			int i, k=1;
-			memset (s, '\0', sizeof(s));
-			
-			for (i=0; i<sizeof(s)-1 && k<len; i += 3, k++)
-			{
-				if (buf[k] == HOMECTRL_PREAMBLE)
-				{
-					k--;
-					break;
-				}
-				snprintf (&s[i], 4, "%02x ", buf[k]);
-				
-			}
-			
-			
-
-			dbg ("received unknown packet, totallen %zu, proclen %i: %s", len, k+1, s);
-			bytes_processed = 1; /* forward-iterate parent caller by 1 byte, let them attempt another time... */
-		}
+		default:
 		break;
 	}
-
-	return bytes_processed;
 }
 
 void portname_to_clientname (char *clientname, char *portname)
@@ -480,11 +307,11 @@ int main (int ac, char *av[])
 	char hostname[256];
 	int fd = 0;
 	uint8_t i;
-	homectrl_pkt_dbg_echo_t pkt;
 	struct mosquitto *m_sess;
 	ssize_t n;
 	size_t bpos = 0;
 	char buf [4096];
+	homectrl_ctx_t ctx;
 	
 	mosquitto_lib_init();
 	
@@ -503,7 +330,6 @@ int main (int ac, char *av[])
 		strncpy (hostname, av[2], MIN(sizeof(hostname)-1, strlen(av[2])));
 	}
 	printf("using host %s\n", hostname);
-
 	
 	fd = open (portname, O_RDWR | O_NOCTTY | O_SYNC);
 	if (fd < 0)
@@ -515,61 +341,26 @@ int main (int ac, char *av[])
 	set_interface_attribs (fd, B57600, 0);  // set speed to 115,200 bps, 8n1 (no parity)
 	//set_interface_attribs (fd, B19200, 0);  // set speed to 115,200 bps, 8n1 (no parity)
 	//set_blocking (fd, 0);                // set no blocking
+
+	/* homectrl init */
+	homectrl_init(&ctx);
+
 	
 	/* moquitto */
 	portname_to_clientname (clientname, portname);
 	printf("MQTT client name: %s\n", clientname);
 	m_sess = mosquitto_new (clientname, true, NULL);
 	mosquitto_connect (m_sess, hostname, 1883, 5);
-
-	pkt.hdr.id = 0x42;
-	pkt.hdr.pre = HOMECTRL_PREAMBLE;
-	pkt.hdr.type = ha_type_dbg_echo_rq;
 	
-	for (i=0; i<sizeof(pkt.data); i++)
-		pkt.data[i] = i ^ 0xa5;
-
-	write (fd, &pkt, sizeof(pkt));
-
-	usleep ((3 + 25) * 100 * sizeof(pkt));             // sleep enough to transmit the 7 plus
-	// receive 25:  approx 100 uS per char transmit
-
+	homectrl_set_app_ctx(&ctx, m_sess);
+	
 	memset (buf, 0x00, sizeof(buf));
 
 	while (42)
 	{
 		int rv;
-		int readmax = sizeof(buf) - bpos;
-
-		if (readmax <= 0)
-		{
-			dbg ("buggy rx code dropped %zu bytes", sizeof(buf) - readmax);
-			bpos = 0;
-			readmax = sizeof(buf);
-		}
-		n = read (fd, &buf[bpos], readmax);
-
-		while (n > 0)
-		{
-			int rv;
-			rv = hctrl_parse_pkt (m_sess, (uint8_t *) &buf[bpos], n);
-			if (rv < 0)
-			{
-				dbg ("dropped %zu bytes due to parse_packet error %i", n, rv);
-				// XXX this adds garbage in buf[], will inevitably cause buf to overflow
-				bpos++;
-				n--;
-				break;
-			}
-
-			bpos += rv;
-			n -= rv;
-		}
-		if (rv == 0)
-		{
-			/* didn't yet receive the expected len */
-			continue;
-		}
+		n = read (fd, buf, sizeof(buf));
+		homectrl_rx_fillbuf (&ctx, buf, n);
 
 		rv = mosquitto_loop (m_sess, 10, 1);
 		if (MOSQ_ERR_SUCCESS != rv)
