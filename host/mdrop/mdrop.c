@@ -106,10 +106,6 @@ void set_blocking (int fd, int should_block)
 	err ("error %d setting term attributes", errno);
 }
 
-void homectrl_handle_swstat (homectrl_pkt_swstat_t *pkt)
-{
-	// to replace inner logic of swxtrl_tx
-}
 
 void mqtt_treport_tx (struct mosquitto *mqt, homectrl_pkt_temp_t *pkt)
 {
@@ -235,18 +231,19 @@ void hctrl_dump_pkt (uint8_t *buf, size_t len)
 	dbg ("packet dump: %s", pstr);
 }
 
-void homectrl_rawdata_handler_local (homectrl_ctx_t *ctx, uint8_t *data, homectrl_error_cause_e err)
+void homectrl_rawdata_handler_local (homectrl_ctx_t *ctx, homectrl_error_cause_e err)
 {
+	homectrl_hdr_t *h = (homectrl_hdr_t *) ctx->rxbuf;
 	switch (err)
 	{
 		case homectrl_error_crc:
-			dbg ("CRC error\n");
+			dbg ("ERROR: CRC error, src = %02x, type = %02x\n", h->id, h->type);
 		break;
 		case homectrl_error_unknown_packettype:
-			dbg ("unknown packet type\n");
+			dbg ("ERROR: Unknown packet type, src = %02x, type = %02x\n", h->id, h->type);
 		break;
 		case homectrl_error_format:
-			dbg ("packet format error\n");
+			dbg ("ERROR: packet format error, src = %02x, type = %02x\n", h->id, h->type);
 		break;
 		case homectrl_error_none:
 		break;
@@ -353,6 +350,7 @@ int main (int ac, char *av[])
 	mosquitto_connect (m_sess, hostname, 1883, 5);
 	
 	homectrl_set_app_ctx(&ctx, m_sess);
+	ctx.rawdata_handler = homectrl_rawdata_handler_local;
 	
 	memset (buf, 0x00, sizeof(buf));
 
@@ -361,6 +359,7 @@ int main (int ac, char *av[])
 		int rv;
 		n = read (fd, buf, sizeof(buf));
 		homectrl_rx_fillbuf (&ctx, buf, n);
+		homectrl_rx_handler (&ctx);
 
 		rv = mosquitto_loop (m_sess, 10, 1);
 		if (MOSQ_ERR_SUCCESS != rv)

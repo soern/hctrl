@@ -116,6 +116,7 @@ void homectrl_rx_handler (homectrl_ctx_t *ctx)
 	if (expect_len == 0)
 	{
 		/* also clears unknown packets - e.g. on bootloader */
+		_homectrl_handle_error(ctx, homectrl_error_unknown_packettype);
 		_homectrl_align_rxbuf(ctx);
 		return;
 	}
@@ -128,6 +129,7 @@ void homectrl_rx_handler (homectrl_ctx_t *ctx)
 		if (expect_crc8 != hdr->crc)
 		{
 			/* CRC error */
+			_homectrl_handle_error(ctx, homectrl_error_crc);
 			_homectrl_align_rxbuf(ctx);
 			return;
 		}
@@ -144,18 +146,22 @@ void homectrl_rx_handler (homectrl_ctx_t *ctx)
 			homectrl_echo_packet (ctx);
 			homectrl_clear_packet (ctx, expect_len);
 		break;
-	#ifdef HOMECTRL_ON_MCU
 		case ha_type_ctrl_rst:
 		{
 			homectrl_pkt_ctrl_rst_t *pkt_in = (homectrl_pkt_ctrl_rst_t *) hdr;
 
-			if (pkt_in->magic != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M0)) break;
+			if (pkt_in->magic != (ctx->my_addr ^ HOMECTRL_CTRL_RESET_M0))
+			{
+				_homectrl_handle_error(ctx, homectrl_error_format);
+				break;
+			}
 			
+	#ifdef HOMECTRL_ON_MCU
 			homectrl_reset_mcu();
 			/* not reached */
+	#endif
 		}
 		break;
-	#endif
 		default:
 			homectrl_rx_handler_local (ctx);
 			homectrl_clear_packet (ctx, expect_len);
@@ -320,12 +326,12 @@ void homectrl_set_app_ctx (homectrl_ctx_t *ctx, void *app_ctx)
 #endif
 }
 
-void _homectrl_handle_error (homectrl_ctx_t *ctx, uint8_t *data, homectrl_error_cause_e err)
+void _homectrl_handle_error (homectrl_ctx_t *ctx, homectrl_error_cause_e err)
 {
 #if HOMECTRL_ON_HOST
 	if (ctx->rawdata_handler == NULL)
 		return;
 
-	ctx->rawdata_handler(ctx, data, err);
+	ctx->rawdata_handler(ctx, err);
 #endif
 }
