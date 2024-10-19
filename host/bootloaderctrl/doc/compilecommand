@@ -1,0 +1,1 @@
+gcc -o bootloaderctrl ../../common/homectrl_common.c ../common/host_crc8.c -I. -I../common -I../../common main.c 

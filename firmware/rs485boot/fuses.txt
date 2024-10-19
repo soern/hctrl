@@ -1,0 +1,20 @@
+
+
+previous efuse: 0xFD 
+previous hfuse: 0xDA = 1101 1010
+
+new hfuse: 0xD8
+new hfuse: 0xD0 ???
+
+
+datasheet BOOTSZ page 293
+
+
+
+1 word = 16b
+
+Bootsz0,1 = 0x00 --> 2k Words --> 4k flash
+boot reset addr = 0x3800
+
+Bootsz0 = 1, bootsz1 = 0 --> 1k Words --> 2k flash
+boot reset addr = 0x3C00
