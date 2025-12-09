@@ -1,0 +1,729 @@
+EESchema Schematic File Version 4
+EELAYER 30 0
+EELAYER END
+$Descr A4 11693 8268
+encoding utf-8
+Sheet 1 1
+Title ""
+Date ""
+Rev ""
+Comp ""
+Comment1 ""
+Comment2 ""
+Comment3 ""
+Comment4 ""
+$EndDescr
+$Comp
+L MCU_Module:Arduino_Nano_v3.x A1
+U 1 1 5FF22B91
+P 4950 2800
+F 0 "A1" H 4950 1711 50  0000 C CNN
+F 1 "Arduino_Nano_v3.x" H 4950 1620 50  0000 C CNN
+F 2 "Module:Arduino_Nano" H 4950 2800 50  0001 C CIN
+F 3 "http://www.mouser.com/pdfdocs/Gravitech_Arduino_Nano3_0.pdf" H 4950 2800 50  0001 C CNN
+	1    4950 2800
+	1    0    0    -1  
+$EndComp
+$Comp
+L power:GND #PWR0101
+U 1 1 5FF23A85
+P 5000 4150
+F 0 "#PWR0101" H 5000 3900 50  0001 C CNN
+F 1 "GND" H 5005 3977 50  0000 C CNN
+F 2 "" H 5000 4150 50  0001 C CNN
+F 3 "" H 5000 4150 50  0001 C CNN
+	1    5000 4150
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	5000 4150 5000 3800
+Wire Wire Line
+	5000 3800 4950 3800
+Wire Wire Line
+	5050 3800 5000 3800
+Connection ~ 5000 3800
+$Comp
+L power:+9V #PWR0102
+U 1 1 5FF2449F
+P 9350 5500
+F 0 "#PWR0102" H 9350 5350 50  0001 C CNN
+F 1 "+9V" H 9365 5673 50  0000 C CNN
+F 2 "" H 9350 5500 50  0001 C CNN
+F 3 "" H 9350 5500 50  0001 C CNN
+	1    9350 5500
+	1    0    0    -1  
+$EndComp
+NoConn ~ 5050 1800
+$Comp
+L power:+5V #PWR0103
+U 1 1 5FF24CF7
+P 5150 1600
+F 0 "#PWR0103" H 5150 1450 50  0001 C CNN
+F 1 "+5V" H 5165 1773 50  0000 C CNN
+F 2 "" H 5150 1600 50  0001 C CNN
+F 3 "" H 5150 1600 50  0001 C CNN
+	1    5150 1600
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	5150 1600 5150 1800
+$Comp
+L Device:C C1
+U 1 1 5FF255F6
+P 10050 5750
+F 0 "C1" H 10165 5841 50  0000 L CNN
+F 1 "C" H 10165 5750 50  0000 L CNN
+F 2 "Capacitor_Tantalum_SMD:CP_EIA-7343-31_Kemet-D_Pad2.25x2.55mm_HandSolder" H 10165 5659 50  0000 L CNN
+F 3 "~" H 10050 5750 50  0001 C CNN
+	1    10050 5750
+	1    0    0    -1  
+$EndComp
+$Comp
+L Device:D D1
+U 1 1 5FF2606F
+P 9750 5600
+F 0 "D1" H 9750 5383 50  0000 C CNN
+F 1 "D" H 9750 5474 50  0000 C CNN
+F 2 "Diode_SMD:D_MELF_Handsoldering" H 9750 5600 50  0001 C CNN
+F 3 "~" H 9750 5600 50  0001 C CNN
+	1    9750 5600
+	-1   0    0    1   
+$EndComp
+Wire Wire Line
+	9350 5500 9350 5600
+Wire Wire Line
+	9900 5600 10050 5600
+$Comp
+L power:VCC #PWR0104
+U 1 1 5FF28DB4
+P 10450 5500
+F 0 "#PWR0104" H 10450 5350 50  0001 C CNN
+F 1 "VCC" H 10465 5673 50  0000 C CNN
+F 2 "" H 10450 5500 50  0001 C CNN
+F 3 "" H 10450 5500 50  0001 C CNN
+	1    10450 5500
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	10450 5500 10450 5600
+Wire Wire Line
+	10450 5600 10050 5600
+Connection ~ 10050 5600
+$Comp
+L power:GND #PWR0105
+U 1 1 5FF299A2
+P 10050 6100
+F 0 "#PWR0105" H 10050 5850 50  0001 C CNN
+F 1 "GND" H 10055 5927 50  0000 C CNN
+F 2 "" H 10050 6100 50  0001 C CNN
+F 3 "" H 10050 6100 50  0001 C CNN
+	1    10050 6100
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	10050 6100 10050 5950
+$Comp
+L power:VCC #PWR0106
+U 1 1 5FF2A420
+P 4850 1600
+F 0 "#PWR0106" H 4850 1450 50  0001 C CNN
+F 1 "VCC" H 4865 1773 50  0000 C CNN
+F 2 "" H 4850 1600 50  0001 C CNN
+F 3 "" H 4850 1600 50  0001 C CNN
+	1    4850 1600
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	4850 1600 4850 1800
+$Comp
+L Connector:Screw_Terminal_01x02 J7
+U 1 1 5FF3405B
+P 9050 2200
+F 0 "J7" V 8922 2280 50  0000 L CNN
+F 1 "Screw_Terminal_01x02" V 9013 2280 50  0000 L CNN
+F 2 "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal" H 9050 2200 50  0001 C CNN
+F 3 "~" H 9050 2200 50  0001 C CNN
+	1    9050 2200
+	0    1    1    0   
+$EndComp
+Text GLabel 5750 3100 2    50   Output ~ 0
+rs485_tx_INVrx
+Wire Wire Line
+	5750 3100 5450 3100
+$Comp
+L Connector:Screw_Terminal_01x04 J1
+U 1 1 5FF3954A
+P 900 3300
+F 0 "J1" H 818 2875 50  0000 C CNN
+F 1 "i2c" H 818 2966 50  0000 C CNN
+F 2 "TerminalBlock:TerminalBlock_bornier-4_P5.08mm" H 900 3300 50  0001 C CNN
+F 3 "~" H 900 3300 50  0001 C CNN
+	1    900  3300
+	-1   0    0    1   
+$EndComp
+$Comp
+L power:+5V #PWR0109
+U 1 1 5FF3AFC7
+P 1250 3050
+F 0 "#PWR0109" H 1250 2900 50  0001 C CNN
+F 1 "+5V" H 1265 3223 50  0000 C CNN
+F 2 "" H 1250 3050 50  0001 C CNN
+F 3 "" H 1250 3050 50  0001 C CNN
+	1    1250 3050
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	1250 3050 1250 3100
+Wire Wire Line
+	1250 3100 1100 3100
+$Comp
+L power:GND #PWR0110
+U 1 1 5FF3BF6B
+P 1250 3450
+F 0 "#PWR0110" H 1250 3200 50  0001 C CNN
+F 1 "GND" H 1255 3277 50  0000 C CNN
+F 2 "" H 1250 3450 50  0001 C CNN
+F 3 "" H 1250 3450 50  0001 C CNN
+	1    1250 3450
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	1100 3400 1250 3400
+Wire Wire Line
+	1250 3400 1250 3450
+Text GLabel 5750 3200 2    50   BiDi ~ 0
+i2c_SDA
+Text GLabel 5750 3300 2    50   Output ~ 0
+i2c_SCL
+Wire Wire Line
+	5750 3200 5450 3200
+Text GLabel 1500 3200 2    50   BiDi ~ 0
+i2c_SDA
+Wire Wire Line
+	1500 3200 1100 3200
+Text GLabel 1500 3300 2    50   Output ~ 0
+i2c_SCL
+Wire Wire Line
+	1500 3300 1100 3300
+NoConn ~ 5450 2300
+NoConn ~ 5450 2200
+NoConn ~ 5450 2600
+Text Label 4100 2500 0    50   ~ 0
+sw_in_3
+Text Label 4100 2600 0    50   ~ 0
+sw_in_2
+Text Label 4100 2700 0    50   ~ 0
+sw_in_1
+Text Label 4100 2800 0    50   ~ 0
+sw_in_0
+Text Label 4100 2900 0    50   ~ 0
+sw_sel_0
+Text Label 4100 3000 0    50   ~ 0
+sw_sel_1
+Text Label 4100 3100 0    50   ~ 0
+sw_sel_2
+Text Label 5450 2800 0    50   ~ 0
+sw_sel_6
+Text Label 5450 2900 0    50   ~ 0
+sw_sel_7
+Text Label 5450 3000 0    50   ~ 0
+owire
+$Comp
+L Connector:Screw_Terminal_01x02 J8
+U 1 1 5FF7AE1F
+P 9500 6150
+F 0 "J8" V 9372 6230 50  0000 L CNN
+F 1 "Screw_Terminal_01x02" V 9463 6230 50  0000 L CNN
+F 2 "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal" H 9500 6150 50  0001 C CNN
+F 3 "~" H 9500 6150 50  0001 C CNN
+	1    9500 6150
+	0    1    1    0   
+$EndComp
+Wire Wire Line
+	9900 5850 9900 5950
+Wire Wire Line
+	9900 5950 10050 5950
+Connection ~ 10050 5950
+Wire Wire Line
+	10050 5950 10050 5900
+$Comp
+L Connector:Screw_Terminal_01x02 J9
+U 1 1 5FF83D07
+P 9150 6150
+F 0 "J9" V 9022 6230 50  0000 L CNN
+F 1 "Screw_Terminal_01x02" V 9113 6230 50  0000 L CNN
+F 2 "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal" H 9150 6150 50  0001 C CNN
+F 3 "~" H 9150 6150 50  0001 C CNN
+	1    9150 6150
+	0    1    1    0   
+$EndComp
+Wire Wire Line
+	9050 5950 9050 5600
+Wire Wire Line
+	9050 5600 9350 5600
+Connection ~ 9350 5600
+Wire Wire Line
+	9150 5950 9150 5850
+$Comp
+L Connector:Conn_01x03_Male J5
+U 1 1 5FF9147F
+P 5950 2900
+F 0 "J5" H 5922 2832 50  0000 R CNN
+F 1 "Conn_01x03_Male" H 5922 2923 50  0000 R CNN
+F 2 "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical" H 5950 2900 50  0001 C CNN
+F 3 "~" H 5950 2900 50  0001 C CNN
+	1    5950 2900
+	-1   0    0    1   
+$EndComp
+$Comp
+L Connector:Conn_01x12_Male J3
+U 1 1 5FF9DC21
+P 3550 2900
+F 0 "J3" H 3658 3581 50  0000 C CNN
+F 1 "Conn_01x12_Male" H 3658 3490 50  0000 C CNN
+F 2 "Connector_PinHeader_2.54mm:PinHeader_1x12_P2.54mm_Vertical" H 3550 2900 50  0001 C CNN
+F 3 "~" H 3550 2900 50  0001 C CNN
+	1    3550 2900
+	1    0    0    -1  
+$EndComp
+$Comp
+L Interface_UART:MAX485E U1
+U 1 1 5FFAD9A9
+P 1650 5900
+F 0 "U1" H 1650 6581 50  0000 C CNN
+F 1 "MAX485E" H 1650 6490 50  0000 C CNN
+F 2 "Package_SO:SO-8_3.9x4.9mm_P1.27mm" H 1650 5200 50  0001 C CNN
+F 3 "https://datasheets.maximintegrated.com/en/ds/MAX1487E-MAX491E.pdf" H 1650 5950 50  0001 C CNN
+	1    1650 5900
+	1    0    0    -1  
+$EndComp
+$Comp
+L Device:R R1
+U 1 1 5FFBF82C
+P 2350 5950
+F 0 "R1" H 2420 5996 50  0000 L CNN
+F 1 "120" H 2420 5905 50  0000 L CNN
+F 2 "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder" V 2280 5950 50  0001 C CNN
+F 3 "~" H 2350 5950 50  0001 C CNN
+	1    2350 5950
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	2350 5800 2050 5800
+Wire Wire Line
+	2350 6100 2050 6100
+Text GLabel 8450 1550 0    50   BiDi ~ 0
+rs485_A
+Text Label 9050 1850 0    50   ~ 0
+rs485_A
+Text Label 8950 1750 0    50   ~ 0
+rs485_B
+Wire Wire Line
+	9050 1550 8450 1550
+Wire Wire Line
+	9050 1550 9050 2000
+Text GLabel 8450 1700 0    50   BiDi ~ 0
+rs485_B
+Wire Wire Line
+	8450 1700 8950 1700
+Wire Wire Line
+	8950 1700 8950 2000
+Text GLabel 2650 6100 2    50   BiDi ~ 0
+rs485_A
+Text GLabel 2650 5800 2    50   BiDi ~ 0
+rs485_B
+Wire Wire Line
+	2650 5800 2350 5800
+Connection ~ 2350 5800
+Wire Wire Line
+	2650 6100 2350 6100
+Connection ~ 2350 6100
+Text GLabel 1050 5950 0    50   Input ~ 0
+rs485_tx_INVrx
+Wire Wire Line
+	1050 5950 1150 5950
+Wire Wire Line
+	1150 5950 1150 6000
+Wire Wire Line
+	1150 6000 1250 6000
+Wire Wire Line
+	1250 5900 1150 5900
+Wire Wire Line
+	1150 5900 1150 5950
+Connection ~ 1150 5950
+Text GLabel 2700 2300 0    50   Input ~ 0
+tx
+Text GLabel 2550 2200 0    50   Input ~ 0
+rx
+Text GLabel 1000 6100 0    50   Input ~ 0
+tx
+Text GLabel 1000 5800 0    50   Input ~ 0
+rx
+Wire Wire Line
+	1000 6100 1250 6100
+Wire Wire Line
+	1000 5800 1250 5800
+$Comp
+L power:+5V #PWR0111
+U 1 1 5FFF98D4
+P 1650 5100
+F 0 "#PWR0111" H 1650 4950 50  0001 C CNN
+F 1 "+5V" H 1665 5273 50  0000 C CNN
+F 2 "" H 1650 5100 50  0001 C CNN
+F 3 "" H 1650 5100 50  0001 C CNN
+	1    1650 5100
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	1650 5100 1650 5150
+$Comp
+L power:GND #PWR0112
+U 1 1 5FFFDBE5
+P 1650 6700
+F 0 "#PWR0112" H 1650 6450 50  0001 C CNN
+F 1 "GND" H 1655 6527 50  0000 C CNN
+F 2 "" H 1650 6700 50  0001 C CNN
+F 3 "" H 1650 6700 50  0001 C CNN
+	1    1650 6700
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	1650 6700 1650 6500
+$Comp
+L Device:C C2
+U 1 1 60000D15
+P 2400 5450
+F 0 "C2" H 2515 5496 50  0000 L CNN
+F 1 "100n" H 2515 5405 50  0000 L CNN
+F 2 "Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder" H 2438 5300 50  0001 C CNN
+F 3 "~" H 2400 5450 50  0001 C CNN
+	1    2400 5450
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	2400 5300 2400 5150
+Wire Wire Line
+	2400 5150 1650 5150
+Connection ~ 1650 5150
+Wire Wire Line
+	1650 5150 1650 5400
+$Comp
+L power:GND #PWR0113
+U 1 1 60004952
+P 2400 5600
+F 0 "#PWR0113" H 2400 5350 50  0001 C CNN
+F 1 "GND" H 2405 5427 50  0000 C CNN
+F 2 "" H 2400 5600 50  0001 C CNN
+F 3 "" H 2400 5600 50  0001 C CNN
+	1    2400 5600
+	1    0    0    -1  
+$EndComp
+$Comp
+L Connector:Screw_Terminal_01x02 J4
+U 1 1 6000AB9C
+P 9050 2750
+F 0 "J4" V 8922 2830 50  0000 L CNN
+F 1 "Screw_Terminal_01x02" V 9013 2830 50  0000 L CNN
+F 2 "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal" H 9050 2750 50  0001 C CNN
+F 3 "~" H 9050 2750 50  0001 C CNN
+	1    9050 2750
+	0    1    1    0   
+$EndComp
+Wire Wire Line
+	8950 2550 8950 2500
+Wire Wire Line
+	8950 2500 8750 2500
+Wire Wire Line
+	8750 2500 8750 2000
+Wire Wire Line
+	8750 2000 8950 2000
+Connection ~ 8950 2000
+Wire Wire Line
+	9050 2000 9250 2000
+Wire Wire Line
+	9250 2000 9250 2500
+Wire Wire Line
+	9250 2500 9050 2500
+Wire Wire Line
+	9050 2500 9050 2550
+Connection ~ 9050 2000
+Wire Wire Line
+	2550 2200 4450 2200
+Wire Wire Line
+	2700 2300 4450 2300
+$Comp
+L Device:C C3
+U 1 1 6008A2B2
+P 7300 3600
+F 0 "C3" H 7415 3691 50  0000 L CNN
+F 1 "C" H 7415 3600 50  0000 L CNN
+F 2 "Capacitor_SMD:C_2220_5650Metric_Pad1.97x5.40mm_HandSolder" H 7415 3509 50  0000 L CNN
+F 3 "~" H 7300 3600 50  0001 C CNN
+	1    7300 3600
+	1    0    0    -1  
+$EndComp
+$Comp
+L power:GND #PWR0118
+U 1 1 6008AFDF
+P 7300 3850
+F 0 "#PWR0118" H 7300 3600 50  0001 C CNN
+F 1 "GND" H 7305 3677 50  0000 C CNN
+F 2 "" H 7300 3850 50  0001 C CNN
+F 3 "" H 7300 3850 50  0001 C CNN
+	1    7300 3850
+	1    0    0    -1  
+$EndComp
+$Comp
+L power:+5V #PWR0119
+U 1 1 6008B87B
+P 7300 3350
+F 0 "#PWR0119" H 7300 3200 50  0001 C CNN
+F 1 "+5V" H 7315 3523 50  0000 C CNN
+F 2 "" H 7300 3350 50  0001 C CNN
+F 3 "" H 7300 3350 50  0001 C CNN
+	1    7300 3350
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	7300 3350 7300 3450
+Wire Wire Line
+	7300 3850 7300 3750
+Text Label 4100 3400 0    50   ~ 0
+sw_sel_5
+Text Label 4100 3300 0    50   ~ 0
+sw_sel_4
+Text Label 4100 3200 0    50   ~ 0
+sw_sel_3
+$Comp
+L Connector:Conn_01x10_Male J6
+U 1 1 60055302
+P 8350 4850
+F 0 "J6" H 8322 4732 50  0000 R CNN
+F 1 "Conn_01x10_Male" H 8322 4823 50  0000 R CNN
+F 2 "Connector_PinHeader_2.54mm:PinHeader_2x05_P2.54mm_Vertical" H 8350 4850 50  0001 C CNN
+F 3 "~" H 8350 4850 50  0001 C CNN
+	1    8350 4850
+	-1   0    0    1   
+$EndComp
+$Comp
+L Transistor_Array:ULN2803A U3
+U 1 1 6006C035
+P 7050 4650
+F 0 "U3" H 7050 5217 50  0000 C CNN
+F 1 "ULN2803A" H 7050 5126 50  0000 C CNN
+F 2 "Package_SO:SOIC-18W_7.5x11.6mm_P1.27mm" H 7100 4000 50  0001 L CNN
+F 3 "http://www.ti.com/lit/ds/symlink/uln2803a.pdf" H 7150 4450 50  0001 C CNN
+	1    7050 4650
+	1    0    0    -1  
+$EndComp
+$Comp
+L power:GND #PWR0120
+U 1 1 600FC982
+P 8050 5350
+F 0 "#PWR0120" H 8050 5100 50  0001 C CNN
+F 1 "GND" H 8055 5177 50  0000 C CNN
+F 2 "" H 8050 5350 50  0001 C CNN
+F 3 "" H 8050 5350 50  0001 C CNN
+	1    8050 5350
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	8050 5350 8050 5250
+Wire Wire Line
+	8050 5250 8150 5250
+$Comp
+L power:GND #PWR0121
+U 1 1 60104443
+P 7950 4050
+F 0 "#PWR0121" H 7950 3800 50  0001 C CNN
+F 1 "GND" H 7955 3877 50  0000 C CNN
+F 2 "" H 7950 4050 50  0001 C CNN
+F 3 "" H 7950 4050 50  0001 C CNN
+	1    7950 4050
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	7950 4050 7950 4000
+Wire Wire Line
+	7950 4000 8100 4000
+Wire Wire Line
+	8100 4000 8100 4350
+Wire Wire Line
+	8100 4350 8150 4350
+Wire Wire Line
+	5450 3000 5700 3000
+Connection ~ 5700 3000
+Wire Wire Line
+	5700 3000 5750 3000
+Wire Wire Line
+	9150 5850 9500 5850
+Wire Wire Line
+	9350 5600 9400 5600
+Wire Wire Line
+	9500 5950 9500 5850
+Connection ~ 9500 5850
+Wire Wire Line
+	9500 5850 9900 5850
+Wire Wire Line
+	9400 5950 9400 5600
+Connection ~ 9400 5600
+Wire Wire Line
+	9400 5600 9600 5600
+$Comp
+L power:+9V #PWR0124
+U 1 1 6029D5C9
+P 7550 4250
+F 0 "#PWR0124" H 7550 4100 50  0001 C CNN
+F 1 "+9V" H 7565 4423 50  0000 C CNN
+F 2 "" H 7550 4250 50  0001 C CNN
+F 3 "" H 7550 4250 50  0001 C CNN
+	1    7550 4250
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	7450 4350 7550 4350
+Wire Wire Line
+	7550 4350 7550 4250
+NoConn ~ 5450 3400
+NoConn ~ 5450 3500
+$Comp
+L power:GND #PWR0107
+U 1 1 602F2B9A
+P 7050 5450
+F 0 "#PWR0107" H 7050 5200 50  0001 C CNN
+F 1 "GND" H 7055 5277 50  0000 C CNN
+F 2 "" H 7050 5450 50  0001 C CNN
+F 3 "" H 7050 5450 50  0001 C CNN
+	1    7050 5450
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	7050 5450 7050 5350
+Wire Wire Line
+	3750 2400 4450 2400
+Wire Wire Line
+	3750 2500 4450 2500
+Wire Wire Line
+	3750 2600 4450 2600
+Wire Wire Line
+	3750 2700 4450 2700
+Wire Wire Line
+	3750 2800 4450 2800
+Wire Wire Line
+	3750 2900 4050 2900
+Wire Wire Line
+	3750 3000 4000 3000
+Wire Wire Line
+	3750 3100 3950 3100
+Text GLabel 6450 1800 2    50   BiDi ~ 0
+i2c_SDA
+Text GLabel 6350 3650 2    50   BiDi ~ 0
+onewire
+Wire Wire Line
+	6350 3650 5700 3650
+Wire Wire Line
+	5700 3650 5700 3000
+Text GLabel 6000 1800 0    50   BiDi ~ 0
+onewire
+$Comp
+L Jumper:SolderJumper_2_Open JP1
+U 1 1 61851DEB
+P 6250 1800
+F 0 "JP1" H 6250 2005 50  0000 C CNN
+F 1 "SolderJumper_2_Open" H 6250 1914 50  0000 C CNN
+F 2 "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm" H 6250 1800 50  0001 C CNN
+F 3 "~" H 6250 1800 50  0001 C CNN
+	1    6250 1800
+	1    0    0    -1  
+$EndComp
+Wire Wire Line
+	6100 1800 6000 1800
+Wire Wire Line
+	6400 1800 6450 1800
+Wire Wire Line
+	5450 2900 5550 2900
+Wire Wire Line
+	5450 2800 5500 2800
+Wire Wire Line
+	5450 3300 5750 3300
+Wire Wire Line
+	3750 3200 3900 3200
+Wire Wire Line
+	3750 3300 3850 3300
+Wire Wire Line
+	3750 3400 4450 3400
+Wire Wire Line
+	3750 3500 3800 3500
+Wire Wire Line
+	6650 4450 4050 4450
+Wire Wire Line
+	4050 4450 4050 2900
+Connection ~ 4050 2900
+Wire Wire Line
+	4050 2900 4450 2900
+Wire Wire Line
+	6650 4550 4000 4550
+Wire Wire Line
+	4000 4550 4000 3000
+Connection ~ 4000 3000
+Wire Wire Line
+	4000 3000 4450 3000
+Wire Wire Line
+	6650 4650 3950 4650
+Wire Wire Line
+	3950 4650 3950 3100
+Connection ~ 3950 3100
+Wire Wire Line
+	3950 3100 4450 3100
+Wire Wire Line
+	6650 4750 3900 4750
+Wire Wire Line
+	3900 4750 3900 3200
+Connection ~ 3900 3200
+Wire Wire Line
+	3900 3200 4450 3200
+Wire Wire Line
+	6650 4850 3850 4850
+Wire Wire Line
+	3850 4850 3850 3300
+Connection ~ 3850 3300
+Wire Wire Line
+	3850 3300 4450 3300
+Wire Wire Line
+	6650 4950 3800 4950
+Wire Wire Line
+	3800 4950 3800 3500
+Connection ~ 3800 3500
+Wire Wire Line
+	3800 3500 4450 3500
+Wire Wire Line
+	6650 5050 5500 5050
+Wire Wire Line
+	5500 5050 5500 2800
+Connection ~ 5500 2800
+Wire Wire Line
+	5500 2800 5750 2800
+Wire Wire Line
+	6650 5150 5550 5150
+Wire Wire Line
+	5550 5150 5550 2900
+Connection ~ 5550 2900
+Wire Wire Line
+	5550 2900 5750 2900
+Wire Wire Line
+	7450 5150 8150 5150
+Wire Wire Line
+	7450 5050 8150 5050
+Wire Wire Line
+	8150 4950 7450 4950
+Wire Wire Line
+	7450 4850 8150 4850
+Wire Wire Line
+	7450 4750 8150 4750
+Wire Wire Line
+	8150 4650 7450 4650
+Wire Wire Line
+	7450 4550 8150 4550
+Wire Wire Line
+	8150 4450 7450 4450
+$EndSCHEMATC
