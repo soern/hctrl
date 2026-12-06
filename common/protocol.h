@@ -103,7 +103,7 @@ typedef struct
 	uint8_t channel;          /* channel (0..3 for HW rev 1) */
 	uint8_t dim_relative:1,   /* relative (1) or absolute (0) dimming */
 		dim_value:7;      /* absolute or relative value (0..100) */
-} homectrl_pkt_dimset_t
+} homectrl_pkt_dimset_t;
 
 
 /* relais status & absolute setting */

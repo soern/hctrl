@@ -64,7 +64,7 @@ ISR(PCINT2_vect)
  *
  */
 
-void switch_task()
+void switch_task(homectrl_ctx_t *ctx)
 {
 	static uint8_t period = 0;
 
@@ -130,7 +130,7 @@ void switch_task()
 	} else
 	{
 		uint8_t sw_state = (PIND & (_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6))) >> 3;
-		swctrl_swstat_set (select_block, sw_state);
+		swctrl_swstat_set (select_block, sw_state, ctx);
 		period = 1;
 	}
 
@@ -195,7 +195,7 @@ int main(void)
 	while(23)
 	{
 		adc_tick();
-		switch_task();
+		switch_task(&ctx);
 		swctrl_tick(&ctx);
 		ow_temp_tick(&ctx);
 		homectrl_rx_handler(&ctx);

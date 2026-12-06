@@ -36,7 +36,13 @@ extern sw_stat_t sw_stat;
 void swctrl_tick(homectrl_ctx_t *ctx);
 
 /* @description set current state of switch status */
-void swctrl_swstat_set (uint8_t in_block, uint8_t in_stat);
+void swctrl_swstat_set (uint8_t in_block, uint8_t in_stat, homectrl_ctx_t *ctx);
+
+/* @description trigger immediate switch status transmission */
+void swctrl_trigger_sw_update (homectrl_ctx_t *ctx);
+
+/* @description transmit current switch status packet */
+void swctrl_swstat_tx (homectrl_ctx_t *ctx);
 
 
 

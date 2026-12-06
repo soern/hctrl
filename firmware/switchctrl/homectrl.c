@@ -11,7 +11,6 @@ sw_stat_t sw_stat;
 uint8_t sw_prio_state = 0;
 uint8_t sw_tx_serial = 0;
 
-void swctrl_swstat_tx ();
 
 void swctrl_init()
 {
@@ -23,15 +22,15 @@ void swctrl_init()
 		sw_stat[i] = 0x00;
 }
 
-void swctrl_trigger_sw_update ()
+void swctrl_trigger_sw_update (homectrl_ctx_t *ctx)
 {
 	sw_prio_state = 3;
 	sw_tx_serial++;
-	swctrl_swstat_tx ();
+	swctrl_swstat_tx (ctx);
 }
 
 
-void swctrl_swstat_set (uint8_t in_block, uint8_t in_stat)
+void swctrl_swstat_set (uint8_t in_block, uint8_t in_stat, homectrl_ctx_t *ctx)
 {
 	uint8_t idx = in_block >> 1;
 	uint8_t new_msk = 0x0F;
@@ -54,7 +53,7 @@ void swctrl_swstat_set (uint8_t in_block, uint8_t in_stat)
 	{
 		sw_stat[idx] &= inv_msk;
 		sw_stat[idx] |= new_stat;
-		swctrl_trigger_sw_update();
+		swctrl_trigger_sw_update(ctx);
 	}
 }
 
