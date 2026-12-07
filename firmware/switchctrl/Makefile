@@ -1,5 +1,5 @@
 PROJECTNAME = switchctrl
-FW_VER_MINOR := 1
+FW_VER_MINOR := 2
 FW_VER_MAJOR := 1
 
 SRC := main.c 
@@ -7,6 +7,7 @@ SRC += adc.c
 SRC += time.c
 #SRC += debug.c
 SRC += ow_temp.c
+SRC += twi_temp.c
 SRC += homectrl.c
 
 
@@ -21,6 +22,7 @@ MODULES += ../lib/1wire
 #MODULES += ../lib/AVR-UART-lib # FSCK that lib
 MODULES += ../lib/uart
 MODULES += ../lib/twi
+MODULES += ../lib/bme280
 -include $(patsubst %, %/module.mk, $(MODULES))
 
 

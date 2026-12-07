@@ -210,6 +210,9 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 		case ha_type_temp:
 			return sizeof(homectrl_pkt_temp_t);
 		break;
+		case ha_type_temp_hum:
+			return sizeof(homectrl_pkt_hpt_t);
+		break;
 		case ha_type_swstat:		return sizeof(homectrl_pkt_swstat_t);
 		
 		case ha_type_relais_stat:	return sizeof(homectrl_pkt_relaisstat_t);

@@ -18,6 +18,7 @@
 #include "onewire.h"
 #include "ds18x20.h"
 #include "ow_temp.h"
+#include "twi_temp.h"
 #include "twi_master.h"
 
 #define SWITCHMSK (_BV(PD6) | _BV(PD5) | _BV(PD4) | _BV(PD3))
@@ -178,10 +179,13 @@ int main(void)
 	sei();
 
 
-	ow_temp_init();
-
-
 	tw_init (TW_FREQ_100K, true);
+
+	/* sensor auto-detect: BME280 on I2C, else fall back to 1wire */
+	uint8_t sensor = twi_temp_init (&ctx);
+
+	if (sensor != SENSOR_BME280)
+		ow_temp_init();
 
 	homectrl_tx_devinfo (&ctx, 0, time_get_s(), time_get_m(), time_get_uptime_h());
 
@@ -197,7 +201,10 @@ int main(void)
 		adc_tick();
 		switch_task(&ctx);
 		swctrl_tick(&ctx);
-		ow_temp_tick(&ctx);
+		if (sensor == SENSOR_BME280)
+			twi_temp_tick(&ctx);
+		else
+			ow_temp_tick(&ctx);
 		homectrl_rx_handler(&ctx);
 
 		wdt_reset();
