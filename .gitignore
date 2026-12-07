@@ -27,3 +27,8 @@ NUL
 *.s
 # Auto-generated dependency dirs
 .dep/
+# ---- Host tool binaries (build outputs, not sources) ----
+host/bootloaderctrl/bootloaderctrl
+
+# ---- Stray binaries ----
+firmware/lib/1wire/Onewire_bus.png
