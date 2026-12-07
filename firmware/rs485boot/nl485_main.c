@@ -107,7 +107,7 @@ void bl485_tx_crc16 (homectrl_ctx_t *ctx)
 		pkt.crc16 = _crc16_update (pkt.crc16, pdata[i]);
 	}
 
-	homectrl_finalize_packet (ctx, (uint8_t *) &pkt, ha_bl485_crc_page);
+	homectrl_finalize_packet (ctx, (homectrl_hdr_t *) &pkt, ha_bl485_crc_page);
 	homectrl_tx_packet ((uint8_t *) &pkt, sizeof(pkt));
 }
 

@@ -103,7 +103,7 @@ srec: $(OUT).srec
 
 %.hex: %.elf
 	$(OBJCOPY) -j .text -j .data -O ihex $< $@
-	avr-size -C --mcu=$(MCU_TARGET) $(OUT).elf
+	avr-size --mcu=$(MCU_TARGET) $(OUT).elf
 
 %.srec: %.elf
 	$(OBJCOPY) -j .text -j .data -O srec $< $@
