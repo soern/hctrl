@@ -18,8 +18,10 @@ firmware/
   rs485boot/    RS485 bootloader (bench/fuse notes inside)
   lib/          drivers: 1wire, uart, twi (submodule), bme280;
                 1wire.trash/ and old-uart/ are DEAD — don't build against them
-host/        mdrop (RS485→MQTT bridge), bootloaderctrl, host_crc8
-tools/       rs485_logger.py, rp2040_switch_test.py, rp2040/ (simulator + runbook)
+host/        mdrop (RS485→MQTT bridge), bootloaderctrl (C, legacy — superseded
+             by tools/bootloaderctrl.py), host_crc8
+tools/       rs485_logger.py, rp2040_switch_test.py, rp2040/ (simulator + runbook),
+             bootloaderctrl.py (RS485 bootloader flasher) + bus_sim.py + tests/
 doc/         datasheets/atmega328p/ and datasheets/bme280/ (condensed markdown)
 ```
 
@@ -34,6 +36,8 @@ No top-level Makefile; each firmware/host dir builds standalone.
 
 - Build: `cd firmware/switchctrl && make`; outputs are gitignored.
 - Test tooling: `python3 tools/rs485_logger.py` (bus logger/decoder);
+  `python3 -m pytest tools/tests/` (bootloaderctrl port: CRC cross-checks vs C,
+  parser fuzz, mock-responder flows, C↔Python PTY equivalence);
   full runbooks (wiring, flash procedure) inside `tools/rp2040/` and `firmware/rs485boot/`.
 
 ## Where details live
@@ -51,6 +55,9 @@ No top-level Makefile; each firmware/host dir builds standalone.
 - Packed structs in `common/protocol.h`; multibyte fields are little-endian on the wire.
 - Own code is GPL-3.0-or-later with SPDX headers — don't strip them; vendored code keeps its own licenses.
 - Comments are terse/blunt and occasionally profane; match the local style.
+- Throwaway work goes in `tmp/` (gitignored): one-off tests, temporary build-artifact
+  storage, capture comparisons, plan drafts — nothing temporary belongs in the repo
+  root or tracked dirs.
 
 ## Known-broken
 

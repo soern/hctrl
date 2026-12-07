@@ -95,8 +95,22 @@ Host tool and device must use the same id.
 
 ## Programming the app over RS485
 
-Host tool: `host/bootloaderctrl` (its Makefile is a stale mdrop copy — build
-manually):
+Host tool: `tools/bootloaderctrl.py` — Python port of the old C tool
+(`host/bootloaderctrl`), nothing to compile. Needs `pyserial`
+(`pip install pyserial`). Verified wire-identical to the C original
+(`tools/tests/test_bootloaderctrl.py`: CRC cross-checks, mock-responder
+suite, and C↔Python PTY + real-bench equivalence runs).
+
+Usage:
+
+```
+python3 tools/bootloaderctrl.py <target-id> <app-binary> <serial-port>
+# e.g.
+python3 tools/bootloaderctrl.py 0x7c firmware/switchctrl/switchctrl.bin /dev/ttyUSB2
+```
+
+The C original still builds manually (its Makefile is a stale mdrop copy),
+if you ever need it:
 
 ```
 cd host/bootloaderctrl
@@ -104,15 +118,12 @@ gcc -Wall -O2 -I../common -I../../common -o bootloaderctrl \
     main.c ../common/host_crc8.c ../../common/homectrl_common.c -lm
 ```
 
-Usage:
+(C gotcha: its `strncpy(portname, …, strlen(…))` does not NUL-terminate
+unless the port argument is exactly 12 chars like `/dev/ttyUSB2` — anything
+else opens garbage. The Python tool takes any length.)
 
-```
-./bootloaderctrl <target-id> <app-binary> <serial-port>
-# e.g.
-./bootloaderctrl 0x7c ../../firmware/switchctrl/switchctrl.bin /dev/ttyUSB1
-```
-
-- The file must be the **raw .bin** (the tool mmaps it), *not* the .hex.
+- The file must be the **raw .bin**, *not* the .hex; it gets padded up to
+  128-byte pages with 0xFF.
 - Flow: tool sends `ctrl_rst` (magic = id^0x59) → device watchdog-resets into
   the bootloader → tool sees devinfo `mode=1` → pushes the file page by page
   (128 B pages, 16×15-byte `fill_page` packets each) → per page: target answers
@@ -144,10 +155,13 @@ init 0) over the whole packet with the crc byte treated as 0x00.
   readback on this bench was once observed inconsistent with actual behavior.
 - **Device silent after reflashing?** It may be hung in bad flash — fuse write
   or power cycle (USBasp here doesn't reset the chip on flash ops).
-- **Host tool never sees the target?** Wrong serial port. On the bench only
-  `/dev/ttyUSB1` actually reaches the AVR; `/dev/ttyUSB0` receives but its TX
-  never arrives. Also: opening a port can reset the AVR (DTR) — expect a boot
-  burst before things settle.
+- **Host tool never sees the target?** Wrong serial port. Bench map (verified
+  2026-12-07; prefer `/dev/serial/by-path/` symlinks — ttyUSB numbering shifts
+  on re-plug): the CP2102 (`10c4:ea60`, was `/dev/ttyUSB2`) is the only
+  adapter that both TXes and RXes on the bus — flash through it. The two
+  CH340s (`1a86:7523`) are RX taps: `ttyUSB0` sees target→host traffic only,
+  `ttyUSB1` sees both directions (use it for captures). Also: opening a port
+  can reset the AVR (DTR) — expect a boot burst before things settle.
 - **App no longer boots after "flashing the bootloader"?** avrdude chip-erased
   (missing `-D`). Reflash the app — over RS485 with bootloaderctrl, or via ISP.
 - **10 s delay before the app runs after every reset** is by design
