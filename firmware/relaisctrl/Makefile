@@ -6,7 +6,6 @@ SRC += debug.c
 SRC += homectrl.c
 
 
-# MODULES := extlib/light_ws2812/light_ws2812_AVR/Light_WS2812
 
 # $LIBS defined through module makefiles
 MODULES += lib/1wire
