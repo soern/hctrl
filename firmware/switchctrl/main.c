@@ -172,7 +172,7 @@ int main(void)
 
 	/* Inputs: PD3..PD7, PB0 */
 	DDRD &= ~(_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6));
-	PORTD |= (_BV(PD3) | _BV(PD4) | _BV(PB5) | _BV(PD6));
+	PORTD |= (_BV(PD3) | _BV(PD4) | _BV(PD5) | _BV(PD6));
 
 	/* RS485 ~read_enable / tx_enable */
 	DDRC |= (_BV(PC3));
