@@ -30,22 +30,23 @@ make BOOT_SECTION_START=0x6000    # if the fuses say the boot section is at 0x60
 below) or the bootloader never runs on reset. Outputs: `nakkaloader485.hex`
 (write this), plus .elf/.bin/.srec.
 
-### BOOTSZ / BOOTRST fuses (HFUSE, active low)
+### BOOTSZ / BOOTRST fuses (HFUSE)
 
-| HFUSE bits 2:0 | BOOTSZ (read) | boot size   | reset vector (word) | reset vector (byte) |
-|----------------|---------------|-------------|---------------------|---------------------|
-| 000            | 00            | 4096 words  | 0x3000              | **0x6000**          |
-| 010            | 01            | 2048 words  | 0x3800              | **0x7000**          |
-| 100            | 10            | 1024 words  | 0x3C00              | **0x7800**          |
-| 110            | 11            |  512 words  | 0x3E00              | **0x7C00**          |
+| HFUSE bits 3:2 (BOOTSZ1:0) | boot size   | reset vector (word) | reset vector (byte) |
+|----------------------------|-------------|---------------------|---------------------|
+| 00                         | 4096 words  | 0x3000              | **0x6000**          |
+| 01                         | 2048 words  | 0x3800              | **0x7000**          |
+| 10                         | 1024 words  | 0x3C00              | **0x7800**          |
+| 11                         |  512 words  | 0x3E00              | **0x7C00**          |
 
 (Datasheet gives word addresses — the Makefile linker address is bytes. That
 is the "THE ADDRESS IN THE FUCKING DATASHEET IS A WORD ADDRESS!!!" comment.)
 
-Bit 0 of HFUSE = BOOTRST (0 = programmed = reset vector in boot section).
-**Keep bit 5 (SPIEN) = 0** or you lose ISP and brick the recovery path.
-Bit 3 = EESAVE: on the bench chip, hfuse `0xD0` (bit3=1) still preserved the
-EEPROM across a chip erase — verify on your hardware before trusting it.
+Other HFUSE bits: bit 0 = BOOTRST (0 = programmed = reset vector in boot
+section), bit 4 = EESAVE, bit 5 = SPIEN (**keep 0** or you lose ISP and brick
+the recovery path). Handy full bytes: `0xD0` = BOOTSZ 00 + BOOTRST on (vector
+0x6000), `0xD4` = BOOTSZ 01 + BOOTRST on (vector 0x7000), `0xD1` = BOOTRST
+off (reset at 0x0000, no bootloader).
 
 Check/set (USBasp):
 
@@ -54,10 +55,13 @@ avrdude -c usbasp -p atmega328p -U hfuse:r:-:h
 avrdude -c usbasp -p atmega328p -U hfuse:w:0xd0:m    # example: BOOTSZ=00 + BOOTRST
 ```
 
-Bench note: on the bench AVR, `0xD0` + bootloader@0x6000 was verified working;
-`0xD2` + bootloader@0x7000 did *not* trigger on reset (chip may be a clone or
-the fuse readback lies — trust observed behavior, verify each candidate by
-resetting and watching for devinfo `mode=1` on the bus).
+Bench note: the bench AVR came with hfuse `0xD0` (→ vector 0x6000), so the
+bootloader there is linked at 0x6000 — verified working end-to-end. One test
+of `0xD4` + bootloader@0x7000 (the Makefile default) never produced devinfo
+on reset; unconfirmed whether the fuse write didn't stick (this USBasp's
+fuse/flash ops are flaky, see above) or the chip is a clone. On any chip,
+verify empirically: write the bootloader at the candidate address, set the
+fuse, reset, and watch for devinfo `mode=1` on the bus.
 
 ## Flashing the bootloader (ISP)
 
@@ -67,7 +71,10 @@ avrdude -c usbasp -p atmega328p -D -U flash:w:nakkaloader485.hex:i -U flash:v:na
 
 **`-D` disables avrdude's auto chip-erase.** Without it, `flash:w` erases the
 *whole* flash first — the application (and anything else) is gone. Only omit
-`-D` when you deliberately want a chip erase.
+`-D` when you deliberately want a chip erase. A chip erase can also wipe the
+EEPROM (which holds the device id at addr 0) depending on the EESAVE fuse —
+back it up first with `avrdude ... -U eeprom:r:id.hex:i`. (The bench chip kept
+its id at hfuse 0xD0 across a chip erase, but don't count on it.)
 
 Note: this USBasp does *not* reset the target on flash/verify ops (fuse writes
 did). If the chip is left in a bad execution state, a fuse write or a physical
