@@ -1,6 +1,3 @@
-[submodule "AVR-UART-lib"]
-	path = AVR-UART-lib
-	url = ./switchctrl/lib/AVR-UART-lib/
 [submodule "firmware/lib/twi/avr-i2c-library"]
 	url = https://github.com/Sovichea/avr-i2c-library.git
 	path = firmware/lib/twi/avr-i2c-library

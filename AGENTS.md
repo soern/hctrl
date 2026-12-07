@@ -21,8 +21,7 @@ firmware/
   rs485boot/             RS485 bootloader ("nakkaloader485"), .text at 0x7000
   lib/1wire/             1-Wire / DS18x20 driver (module.mk)
   lib/uart/              manual software UART (module.mk) — used for RS485
-  lib/twi/               TWI master submodule: avr-i2c-library (module.mk)
-  lib/AVR-UART-BULLSHIT-lib/   empty dir; historical, do not use
+  lib/twi/               TWI master submodule: avr-i2c-library (module.mk) — the only active submodule
 host/
   mdrop/                 RS485→MQTT bridge (needs libmosquitto)
   bootloaderctrl/        RS485 bootloader host tool
@@ -31,7 +30,7 @@ tools/
   rs485_logger.py        RS485 bus logger + homectrl protocol decoder
   rp2040_switch_test.py  automated switch-press test runner (RP2040 + bus logger)
   rp2040/                RP2040-Zero MicroPython switch simulator + README runbook
-.gitmodules              submodules: AVR-UART-lib (top-level, empty/broken), bme280, twi
+.gitmodules              submodule: firmware/lib/twi/avr-i2c-library (Sovichea/avr-i2c-library)
 ```
 
 There is **no top-level Makefile** and no root README/AGENTS.md besides this file.
@@ -41,9 +40,9 @@ Each firmware/host dir builds standalone with its own Makefile.
 
 - `avr-gcc`, `avr-objcopy`, `avr-objdump`, `avrdude` (verified: avr-gcc 16.2.0 works)
 - `python3` + `pyserial` (for tools/), `mpremote` (for RP2040 work)
-- Submodules: `git submodule update --init` — only **`firmware/lib/twi/avr-i2c-library`**
-  is actually needed (switchctrl includes `twi_master.h`). The `AVR-UART-lib` submodule
-  (url `./switchctrl/lib/AVR-UART-lib/`) is a self-referential dead end; its dir is empty.
+- Submodules: `git submodule update --init` — the only submodule is
+  **`firmware/lib/twi/avr-i2c-library`** (switchctrl includes `twi_master.h` for the BME280 driver).
+  The old dead `AVR-UART-lib` / `AVR-UART-BULLSHIT-lib` gitlinks were removed (2026-06).
 - `host/mdrop` additionally needs `libmosquitto` headers (not present on this box).
 
 ## Build
@@ -155,9 +154,9 @@ bootloader types (`0xb1/0xb7/0xbe/0xbf/0xbc/0xb0`).
 
 ## Known-broken / caveats (verified)
 
-- **`firmware/relaisctrl` does not build**: `main.c` includes `usart.h` from the
-  unmappable `AVR-UART-lib` submodule (empty dir; `.gitmodules` url is a relative
-  `./switchctrl/lib/AVR-UART-lib/` that doesn't exist). Its Makefile also references
+- **`firmware/relaisctrl` does not build**: `main.c` includes `usart.h` from an
+  `AVR-UART-lib` that no longer exists anywhere in the repo (the dead gitlink was
+  removed; the library was never functional). Its Makefile also references
   `lib/1wire` relative to its own dir, which doesn't exist. Pre-existing — don't try to
   fix it as drive-by work.
 - **`firmware/rs485boot` does not build** with current GCC: `nl485_main.c:110` passes
