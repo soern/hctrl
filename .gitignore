@@ -1,2 +1,29 @@
+# ---- Python ----
 __pycache__/
 *.pyc
+
+# ---- Editor / OS junk ----
+*.swp
+*.swo
+NUL
+
+# ---- AVR / GCC build artifacts ----
+# Compiled objects and linked images
+*.o
+*.elf
+*.hex
+*.bin
+*.srec
+# Linker / objdump / listing outputs
+*.map
+*.lst
+*.lss
+*.sym
+# EEPROM image side-files
+*.eep
+# Intermediate compiler outputs
+*.i
+# Generated assembly (hand-written sources use uppercase .S)
+*.s
+# Auto-generated dependency dirs
+.dep/
