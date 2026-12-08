@@ -66,6 +66,28 @@ behaviors marked KEEP — see PLAN-bootloaderctrl-python.md §3):
   exit codes    C returns -1 / -__LINE__ on errors (meaningless 8-bit
                  truncations). Python normalizes: 0 = success, 1 = error.
                  stdout messages and the usage string are exact.
+
+OPTIONAL (field deviations, off by default; added for the 2026-12-07 live
+fleet update):
+
+--no-devinfo-trigger: only devinfo from the TARGET itself (src == addr &&
+mode == 1) triggers a page push; all other devinfo packets are logged and
+ignored. Needed because a crash-looping neighbour (0x14 spammed BL devinfo
+~1/s) hijacked the flow: its devinfo re-triggered pushes and kept refreshing
+last_tx, so the bounded-reset logic never ran and silent targets got ~300
+useless pushes instead of the 10-attempt skip.
+
+--max-resets N: bounds the ctrl_rst retry loop (C quirk: unbounded) to N
+attempts; on silence prints "target 0xNN did not respond to N reset attempts -
+skipping" and exits 2. Devices on ancient firmware never honour ctrl_rst
+and need a hand power-cycle instead.
+
+Stall guard (enabled by either flag above): STALL_LIMIT consecutive timeout
+cycles with zero page progress (~40 s) => "target 0xNN stalled ... -
+skipping", exit 3. C retries forever; the live bus needs the bound.
+
+Exit codes with the fleet flags: 0 = flashed, 1 = error, 2 = target never
+answered the reset, 3 = target stalled mid-stream.
 """
 
 import re
@@ -157,6 +179,7 @@ US_DONE_POST = 0.015          # after boot pkt
 US_RESET_SETTLE = 0.0672      # after ctrl_rst: (3+25)*200*sizeof(pkt) us. C's
                               # pkt is homectrl_pkt_dbg_echo_t = 12 B → 67.2 ms
 TIMEOUT_S = 2                 # bl_check_timeout: int seconds since last TX
+STALL_LIMIT = 20              # fleet flags: ~40 s of zero page progress => rc 3
 
 # host states (main.c bl_host_state_e)
 ST_WAIT_FOR_TARGET = 0
@@ -353,7 +376,8 @@ class RXParser:
 # flasher — the actual host flow (main.c main loop + bl_* functions)
 # --------------------------------------------------------------------------
 class Flasher:
-    def __init__(self, addr, image, ser, sleep=time.sleep, now=time.monotonic):
+    def __init__(self, addr, image, ser, sleep=time.sleep, now=time.monotonic,
+                 no_devinfo_trigger=False, max_resets=0):
         self.addr = addr
         self.file_size = len(image)   # padded size; done-checks are equivalent
         self.image = image            # 0xFF-padded to a multiple of 128
@@ -367,6 +391,11 @@ class Flasher:
         self.seen_target = False
         self.last_tx = self.now()
         self.done = False
+        self.no_devinfo_trigger = no_devinfo_trigger
+        self.max_resets = max_resets    # 0 = unlimited (C parity); >0 = fleet bound
+        self.resets_sent = 0
+        self.stalls = 0
+        self.fleet_mode = bool(no_devinfo_trigger or max_resets)
 
     # -- TX helpers ---------------------------------------------------------
     def tx(self, pkt):
@@ -376,6 +405,7 @@ class Flasher:
         dbg("packet dump: %s" % hexdump(pkt))
 
     def reset_target(self):
+        self.resets_sent += 1
         self.tx(build_ctrl_rst(self.addr))
 
     def request_crc(self):
@@ -424,12 +454,19 @@ class Flasher:
             if calc != pkt[3]:
                 dbg("wrong crc! expected %02x, got %02x" % (calc, pkt[3]))
             self.sleep(US_DEVINFO)
-            self.push_page()
+            if self.no_devinfo_trigger and not (src == self.addr and mode == 1):
+                # field deviation: only target-own devinfo may push. Stray
+                # devinfo (crash-looping neighbour spamming ~1/s) used to
+                # re-trigger pushes and starve the bounded-reset logic.
+                dbg("stray devinfo (src %02x) ignored: no-devinfo-trigger" % src)
+            else:
+                self.push_page()
         elif kind == "crc_page":
             crc16 = pkt[4] | (pkt[5] << 8)
             dbg("received crc: %04x" % crc16)
             if crc16 == self.expect_crc16:
                 dbg("CRC OK")
+                self.stalls = 0
                 self.sleep(US_CRC_OK)
                 self.commit_page()
                 self.sleep(US_COMMIT_POST)
@@ -446,6 +483,7 @@ class Flasher:
                         % self.state)
                     return
                 dbg("received E_NONE response.")
+                self.stalls = 0
                 self.page_num += 1
                 if self.page_num * PAGE_SIZE >= self.file_size:
                     print("all done!", flush=True)
@@ -511,11 +549,21 @@ class Flasher:
                     err("serial write failed: %s" % e)
                     return 1
             if self.check_timeout() and self.seen_target:
+                self.stalls += 1
+                if self.fleet_mode and self.stalls >= STALL_LIMIT:
+                    print("target 0x%02x stalled - no page progress in %d "
+                          "timeout cycles - skipping" % (self.addr, self.stalls),
+                          flush=True)
+                    return 3
                 try:
                     if self.state == ST_EXPECT_CRC:
                         self.request_crc()
                     elif self.state == ST_EXPECT_E_NONE:
-                        self.commit_page()
+                        # FIX: C re-sent a bare commit. The bootloader blanks its
+                        # page buffer (0xFF) after every commit, so if only the
+                        # ack was lost the repeat commit ERASES the page just
+                        # written. Re-push the page (fill+crc+commit) instead.
+                        self.push_page()
                     else:
                         self.push_page()
                 except (OSError, SerialException) as e:
@@ -523,6 +571,10 @@ class Flasher:
                     err("serial write failed: %s" % e)
                     return 1
             if self.check_timeout() and not self.seen_target:
+                if self.max_resets and self.resets_sent >= self.max_resets:
+                    print("target 0x%02x did not respond to %d reset attempts"
+                          " - skipping" % (self.addr, self.resets_sent), flush=True)
+                    return 2
                 try:
                     dbg("resetting target")
                     self.reset_target()
@@ -548,6 +600,19 @@ def parse_addr(arg):
 
 
 def main(argv):
+    argv = list(argv)
+    # optional extension (not part of the C CLI): see module docstring
+    no_devinfo_trigger = "--no-devinfo-trigger" in argv
+    argv = [a for a in argv if a != "--no-devinfo-trigger"]
+    max_resets = 0
+    if "--max-resets" in argv:
+        try:
+            max_resets = max(0, int(argv[argv.index("--max-resets") + 1]))
+        except (IndexError, ValueError):
+            err("--max-resets needs an integer argument")
+            return 1
+        i = argv.index("--max-resets")
+        del argv[i:i + 2]
     if len(argv) < 3:
         print("usage: %s <target> <file> <serial_device>" % argv[0], flush=True)
         return 1
@@ -589,7 +654,8 @@ def main(argv):
         return 1
 
     try:
-        rc = Flasher(addr, image, ser).run()
+        rc = Flasher(addr, image, ser, no_devinfo_trigger=no_devinfo_trigger,
+                     max_resets=max_resets).run()
     finally:
         ser.close()
     return rc

@@ -184,6 +184,8 @@ class MockBootloader:
         self.booted = False
         self.wrong_done = set()
         self.ec_done = set()
+        self.flash = {}
+        self.ack_dropped = set()
 
     def devinfo(self, mode=1, up=0):
         return bl.finalize(self.addr, bl.T_DEVINFO,
@@ -242,6 +244,13 @@ class MockBootloader:
 
         if ptype == bl.T_BL_COMMIT_PAGE:
             if self.current is None:
+                return None
+            # faithful to nl485_main.c: program page, then blank the buffer
+            self.flash[self.current] = bytes(self.bufs[self.current])
+            self.bufs[self.current] = bytearray(b"\xff" * 128)
+            if (self.current in sc.get("drop_commit_ack_once", ())
+                    and self.current not in self.ack_dropped):
+                self.ack_dropped.add(self.current)
                 return None
             return [bl.finalize(self.addr, bl.T_BL_ERROR, b"\x00")]
 
@@ -707,6 +716,21 @@ def test_timeout_recovery_requests_crc():
     assert pkts[-1] == bl.build_boot(0x7C)
 
 
+def test_lost_commit_ack_does_not_blank_page():
+    """Regression (live 0x2a, pages 26/55): bootloader blanks its page buffer
+    after commit, so a bare commit re-send after a lost E_NONE ack erased the
+    page. Host must re-push the page instead."""
+    image = make_image(3)
+    clock = FakeClock()
+    mock = MockBootloader(0x7C, {"drop_commit_ack_once": {0, 1}})
+    ser = FakeSerial(mock, clock=clock, read_advance=0.05)
+    f = bl.Flasher(0x7C, image, ser, sleep=lambda s: None, now=clock.time)
+    rc = run_flasher(f, timeout=60)
+    assert rc == 0 and f.done
+    for pg in range(3):
+        assert mock.flash[pg] == image[pg * 128:(pg + 1) * 128], pg
+
+
 # --------------------------------------------------------------------------
 # CLI surface (subprocess, exact stdout parity)
 # --------------------------------------------------------------------------
@@ -1001,3 +1025,69 @@ def test_bus_sim_noise_garbage_capture(tmp_path):
     assert m and int(m.group(1)) > 0, "bus_sim stats line: %r" % errtext
     # capture file got what we wrote into the master side
     assert cap.exists() and b"\x11\x22\x33\x44" in cap.read_bytes()
+
+
+# ---------------------------------------------------------------------------
+# --max-resets (fleet-update extension): bounded ctrl_rst retries, rc=2 skip
+# ---------------------------------------------------------------------------
+def test_max_resets_bounds_ctrl_rst_and_returns_2():
+    """Silent target + --max-resets N: exactly N ctrl_rst packets, then rc=2."""
+    clock = FakeClock()
+    ser = FakeSerial(None, clock=clock, read_advance=3.0)
+    f = bl.Flasher(0x42, b"\x00" * 256, ser, sleep=lambda s: None,
+                   now=clock.time, max_resets=3)
+    assert run_flasher(f, timeout=10) == 2
+    assert count_type(tx_packets(ser), bl.T_CTRL_RST) == 3
+
+
+def test_max_resets_default_unbounded_parity():
+    """Without the flag the C quirk (unbounded ctrl_rst retry) stays — the
+    FakeSerial read budget must trip first, proving the loop never stops
+    on its own."""
+    clock = FakeClock()
+    ser = FakeSerial(None, clock=clock, read_advance=3.0, budget=30)
+    f = bl.Flasher(0x42, b"\x00" * 256, ser, sleep=lambda s: None,
+                   now=clock.time)
+    assert run_flasher(f, timeout=10) == 1   # SerialExceptionStub guard -> rc 1
+    assert count_type(tx_packets(ser), bl.T_CTRL_RST) > 3
+
+
+def test_max_resets_cli_bad_value():
+    assert bl.main(["bl.py", "--max-resets", "abc", "0x42", "img.bin"]) == 1
+
+
+def _devinfo_pkt(src, mode=1):
+    """Well-formed 11-byte devinfo packet from `src`."""
+    p = bytearray([0xAA, src, 0xD1, 0x00, 0x01, 0x01, mode, 0, 0, 0, 0])
+    p[3] = bl.crc8_packet(bytes(p))
+    return bytes(p)
+
+
+def test_no_devinfo_trigger_stray_devinfo_cannot_hijack():
+    """Flag on: devinfo from OTHER ids must not push; the bounded reset
+    logic then runs and exits 2. (On the live bus, a crash-looping 0x14
+    spammed stray devinfo ~1/s and starved exactly this logic: silent
+    targets got ~300 hijacked pushes instead of the 10-attempt skip.)"""
+    clock = FakeClock()
+    ser = FakeSerial(None, clock=clock, read_advance=3.0)
+    ser.rx.append(_devinfo_pkt(0x99))          # stray crash-looper devinfo
+    f = bl.Flasher(0x42, b"\x00" * 256, ser, sleep=lambda s: None,
+                   now=clock.time, no_devinfo_trigger=True, max_resets=2)
+    assert run_flasher(f, timeout=10) == 2
+    pkts = tx_packets(ser)
+    assert count_type(pkts, bl.T_CTRL_RST) == 2
+    assert count_type(pkts, bl.T_BL_FILL_PAGE) == 0   # stray never triggered
+
+
+def test_no_devinfo_trigger_target_devinfo_still_starts_and_stall_guard():
+    """Flag on: the TARGET's own devinfo still triggers the first push,
+    but a target that goes silent afterwards must die via the stall guard
+    (rc=3) instead of retrying forever like C does."""
+    clock = FakeClock()
+    ser = FakeSerial(None, clock=clock, read_advance=3.0)
+    ser.rx.append(_devinfo_pkt(0x42))          # target's own devinfo
+    f = bl.Flasher(0x42, b"\x01" * 256, ser, sleep=lambda s: None,
+                   now=clock.time, no_devinfo_trigger=True)
+    assert run_flasher(f, timeout=10) == 3
+    pkts = tx_packets(ser)
+    assert count_type(pkts, bl.T_BL_FILL_PAGE) == 16  # first page was pushed
