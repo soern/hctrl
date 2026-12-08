@@ -17,13 +17,13 @@ updates.
 - While a host is talking (`ha_bl485_init` or any `ha_bl485_fill_page`), the
   timeout is held off and the devinfo spam stops.
 - The app must fit *below* the boot section (e.g. with a 4 Kboot section on a
-  32 K chip: app ≤ 0x6000).
+  32 K chip: app ≤ 0x7000).
 
 ## Building
 
 ```
 make                              # default: BOOT_SECTION_START=0x7000
-make BOOT_SECTION_START=0x6000    # if the fuses say the boot section is at 0x6000
+make BOOT_SECTION_START=0x7800    # other BOOTSZ values (BL does not fit below 0x7000 size 4K)
 ```
 
 `BOOT_SECTION_START` **must equal the BOOTSZ-defined reset vector** (see
@@ -34,10 +34,14 @@ below) or the bootloader never runs on reset. Outputs: `nakkaloader485.hex`
 
 | HFUSE bits 3:2 (BOOTSZ1:0) | boot size   | reset vector (word) | reset vector (byte) |
 |----------------------------|-------------|---------------------|---------------------|
-| 00                         | 4096 words  | 0x3000              | **0x6000**          |
-| 01                         | 2048 words  | 0x3800              | **0x7000**          |
-| 10                         | 1024 words  | 0x3C00              | **0x7800**          |
-| 11                         |  512 words  | 0x3E00              | **0x7C00**          |
+| 00                         | 2048 words  | 0x3800              | **0x7000**          |
+| 01                         | 1024 words  | 0x3C00              | **0x7800**          |
+| 10                         |  512 words  | 0x3E00              | **0x7C00**          |
+| 11                         |  256 words  | 0x3F00              | **0x7E00**          |
+
+The bootloader is 2398 bytes, so only BOOTSZ=00 (0x7000) can hold it.
+(Earlier revisions of this table were shifted by one row and listed 0x6000;
+bench-verified wrong, see below.)
 
 (Datasheet gives word addresses — the Makefile linker address is bytes. That
 is the "THE ADDRESS IN THE FUCKING DATASHEET IS A WORD ADDRESS!!!" comment.)
@@ -45,7 +49,7 @@ is the "THE ADDRESS IN THE FUCKING DATASHEET IS A WORD ADDRESS!!!" comment.)
 Other HFUSE bits: bit 0 = BOOTRST (0 = programmed = reset vector in boot
 section), bit 4 = EESAVE, bit 5 = SPIEN (**keep 0** or you lose ISP and brick
 the recovery path). Handy full bytes: `0xD0` = BOOTSZ 00 + BOOTRST on (vector
-0x6000), `0xD4` = BOOTSZ 01 + BOOTRST on (vector 0x7000), `0xD1` = BOOTRST
+0x7000), `0xD4` = BOOTSZ 01 + BOOTRST on (vector 0x7800, too small for this BL), `0xD1` = BOOTRST
 off (reset at 0x0000, no bootloader).
 
 Check/set (USBasp):
@@ -55,13 +59,13 @@ avrdude -c usbasp -p atmega328p -U hfuse:r:-:h
 avrdude -c usbasp -p atmega328p -U hfuse:w:0xd0:m    # example: BOOTSZ=00 + BOOTRST
 ```
 
-Bench note: the bench AVR came with hfuse `0xD0` (→ vector 0x6000), so the
-bootloader there is linked at 0x6000 — verified working end-to-end. One test
-of `0xD4` + bootloader@0x7000 (the Makefile default) never produced devinfo
-on reset; unconfirmed whether the fuse write didn't stick (this USBasp's
-fuse/flash ops are flaky, see above) or the chip is a clone. On any chip,
-verify empirically: write the bootloader at the candidate address, set the
-fuse, reset, and watch for devinfo `mode=1` on the bus.
+Bench note (2026-12-08, re-verified): bench AVR has hfuse `0xD0`. A BL linked at
+0x6000 does **not** run on reset (watchdog/DTR reset goes straight to the app: the
+reset vector is 0x7000, empty flash executes as NOPs and wraps into the app). The BL
+linked at 0x7000 boots (devinfo `mode=1`) and flashes the app fine. The earlier
+"0xD4 + BL@0x7000 never produced devinfo" is explained too: 0xD4 is BOOTSZ=01, whose
+vector is 0x7800. Truth table: `tmp/bench/bootsz-truth-table.md`. On any chip, still
+verify empirically: write the BL, set the fuse, reset, watch for devinfo `mode=1`.
 
 ## Flashing the bootloader (ISP)
 
