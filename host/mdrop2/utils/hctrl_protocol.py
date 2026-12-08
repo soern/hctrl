@@ -4,7 +4,7 @@ HomeCtrl protocol handler class for parsing and handling packets.
 from typing import Optional, Tuple
 from ctypes import sizeof
 from .protocol_ctypes import (
-    HomectrlHdr, HomectrlPktSwstat, HomectrlPktTemp,
+    HomectrlHdr, HomectrlPktSwstat, HomectrlPktTemp, HomectrlPktHpt,
     HomectrlPktDbgEcho, HomectrlPktCtrlRst, HomectrlPktDevinfo,
     HomectrlTypeE, HOMECTRL_PREAMBLE, HOMECTRL_RX_BUF_SIZE,
     Bl485FillPage, Bl485Error, Bl485CrcPage
@@ -75,6 +75,9 @@ class HctrlProtocol:
         
         if pkt_type_enum == HomectrlTypeE.ha_type_temp:
             return sizeof(HomectrlPktTemp)
+
+        if pkt_type_enum == HomectrlTypeE.ha_type_temp_hum:
+            return sizeof(HomectrlPktHpt)
         
         if pkt_type_enum == HomectrlTypeE.ha_type_swstat:
             return sizeof(HomectrlPktSwstat)

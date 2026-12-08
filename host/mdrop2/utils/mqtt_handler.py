@@ -5,7 +5,7 @@ Matches the format used by mdrop C implementation.
 from typing import Dict, Optional
 from ctypes import sizeof
 from .protocol_ctypes import (
-    HomectrlHdr, HomectrlPktSwstat, HomectrlPktTemp, HomectrlTypeE,
+    HomectrlHdr, HomectrlPktSwstat, HomectrlPktTemp, HomectrlPktHpt, HomectrlTypeE,
     HomectrlPktRelaisSet, HomectrlPktRelaisStat, HomectrlPktDevinfo,
     HomectrlPktDbgStr
 )
@@ -303,6 +303,30 @@ class MqttHandler:
                 self.status_display.update_temp(pkt.hdr.id, i, temp_value)
             else:
                 print(f"Temperature report id = {pkt.hdr.id:02x}, #{i} ({pkt.data[i]:04x}) {temp_value:.4f}")
+
+    async def handle_temp_hum(self, pkt: HomectrlPktHpt):
+        """
+        Handle temp_hum packet (0xa6, BME280) and publish to MQTT.
+
+        Firmware units (firmware/lib/bme280/bme280.c:266-270):
+          temp = 1/16 degC, hum = 0.1 %RH, pres = 0.1 hPa
+        One sensor set per packet, unlike the 0xa5 path.
+        """
+        temp_value = pkt.temp / 16.0
+        hum_value = pkt.hum / 10.0
+        pres_value = pkt.pres / 10.0
+
+        dev = pkt.hdr.id
+        await self.publish(f"rs485/{dev:02x}/temperature/0", f"{temp_value:.4f}")
+        await self.publish(f"rs485/{dev:02x}/humidity/0", f"{hum_value:.4f}")
+        await self.publish(f"rs485/{dev:02x}/pressure/0", f"{pres_value:.4f}")
+
+        # status display only knows about temperature; feed it the temp part
+        if self.status_display:
+            self.status_display.update_temp(dev, 0, temp_value)
+        else:
+            print(f"Temp/hum/press report id = {dev:02x}, "
+                  f"{temp_value:.4f} C, {hum_value:.4f} %, {pres_value:.4f} hPa")
     
     async def handle_packet(self, packet_bytes: bytes, port_name: str = None, crc_ok: bool = True):
         """
@@ -367,6 +391,11 @@ class MqttHandler:
                 pkt = HomectrlPktTemp.from_buffer_copy(packet_bytes[:sizeof(HomectrlPktTemp)])
                 await self.handle_temp(pkt)
         
+        elif pkt_type == HomectrlTypeE.ha_type_temp_hum:
+            if len(packet_bytes) >= sizeof(HomectrlPktHpt):
+                pkt = HomectrlPktHpt.from_buffer_copy(packet_bytes[:sizeof(HomectrlPktHpt)])
+                await self.handle_temp_hum(pkt)
+
         elif pkt_type == HomectrlTypeE.ha_type_devinfo:
             if len(packet_bytes) >= sizeof(HomectrlPktDevinfo):
                 pkt = HomectrlPktDevinfo.from_buffer_copy(packet_bytes[:sizeof(HomectrlPktDevinfo)])
