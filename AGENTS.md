@@ -22,7 +22,7 @@ host/        mdrop (RS485→MQTT bridge), bootloaderctrl (C, legacy — supersed
              by tools/bootloaderctrl.py), host_crc8
 tools/       rs485_logger.py, rp2040_switch_test.py, rp2040/ (simulator + runbook),
              bootloaderctrl.py (RS485 bootloader flasher) + bus_sim.py + tests/
-doc/         datasheets/atmega328p/ and datasheets/bme280/ (condensed markdown)
+doc/         datasheets/atmega328p/ and datasheets/bme280/ (condensed markdown), serial-ports.md
 ```
 
 No top-level Makefile; each firmware/host dir builds standalone.
@@ -48,6 +48,8 @@ No top-level Makefile; each firmware/host dir builds standalone.
   datasheet markdown, per topic with an index; use these instead of re-reading PDFs.
 - Bench/hardware notes: inside `firmware/rs485boot/` and `tools/rp2040/`
   (wiring, runbooks, fuse/boot-loader setup).
+- Serial ports: `doc/serial-ports.md` — identify by role (bus adapter, nano port,
+  rp2040), never hardcode `/dev/ttyUSBn`.
 
 ## Conventions
 

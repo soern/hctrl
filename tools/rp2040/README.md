@@ -5,9 +5,10 @@ simulates button presses on the AVR's switch-matrix **rows**; we observe the res
 `swstat` packets on the RS485 bus.
 
 ## Hardware
-- **RP2040-Zero** (MicroPython) on `/dev/ttyACM0`, wired to the AVR switch rows.
+- **RP2040-Zero** (MicroPython) on `<rp2040-port>`, wired to the AVR switch rows.
 - **AVR** atmega328p running `switchctrl` (device id `0x7c`) on the RS485 bus.
-- **Bus adapter** (CH340) on `/dev/ttyUSB0` (or `/dev/ttyUSB1`), 57600 8N1.
+- **RS485 bus adapter**, 57600 8N1: `<bus-port>`. Not the nano port (the CH340 on 0x7c).
+  Ports are identified by role, see [doc/serial-ports.md](../../doc/serial-ports.md).
 
 Row mapping (RP2040 drives these **push-pull**; `1` = open/HIGH, `0` = pressed/LOW,
 active-low):
@@ -27,14 +28,17 @@ on other boards. Rows are always driven as outputs (never left Hi-Z).
 The board runs `switchsim.py` + a launcher `main.py` (the original SSD1306 `main.py` is
 backed up on-board as `main_old.py`). To (re)install:
 ```
-mpremote connect /dev/ttyACM0 cp tools/rp2040/switchsim.py :switchsim.py
-mpremote connect /dev/ttyACM0 cp tools/rp2040/main.py     :main.py
+mpremote connect <rp2040-port> cp tools/rp2040/switchsim.py :switchsim.py
+mpremote connect <rp2040-port> cp tools/rp2040/main.py     :main.py
 ```
 
 ## Run the automated test
 ```
-python3 tools/rp2040_switch_test.py            # add --settle / --timeout / --bus to tune
+python3 tools/rp2040_switch_test.py --bus <bus-port>   # always pass --bus explicitly; add --settle / --timeout to tune
 ```
+`--bus` defaults to a fixed ttyUSB name, which can point at the nano port, so always pass
+`--bus <bus-port>` explicitly. The nano port works for this test only because it sees 0x7c's own
+`swstat`, but opening it resets the AVR into the rs485boot window (~10 s). Don't use it.
 It spawns `tools/rs485_logger.py` on the bus, drives the RP2040 through the sequence over
 a persistent REPL, correlates, and prints PASS/FAIL. Expected `stat[4] = [P*0x11]*4`
 (P = row pattern): `all_open→ff ff ff ff`, PD3→`ee…`, PD4→`dd…`, PD5→`bb…`, PD6→`77…`,
@@ -42,21 +46,22 @@ a persistent REPL, correlates, and prints PASS/FAIL. Expected `stat[4] = [P*0x11
 
 ## Manual / interactive
 ```
-mpremote connect /dev/ttyACM0 repl
+mpremote connect <rp2040-port> repl
 >>> import switchsim
 >>> switchsim.press_bit(0)      # PD3 low, others high
 >>> switchsim.set_pattern(0x3)  # arbitrary 4-bit pattern
 >>> switchsim.all_open()
 >>> switchsim.read_rows()       # readback, e.g. 0xf
 ```
-Watch the bus with `python3 tools/rs485_logger.py -p /dev/ttyUSB0`.
+Watch the bus with `python3 tools/rs485_logger.py -p <bus-port>`.
 
 ## Pass criteria
 - Each commanded pattern yields ≥1 `swstat` packet with `stat[4] == [P*0x11]*4`, `crc=OK`.
 - `ser` (sw_tx_serial) advances on each change; a fast burst (~41 ms × ~4) follows each change.
 
 ## Notes
-- Opening the bus port resets the AVR (DTR/RTS) → expect a boot burst + devinfo first.
+- Opening the nano port resets the AVR (DTR) → expect a ~10 s boot window and devinfo first.
+  Port roles: [doc/serial-ports.md](../../doc/serial-ports.md).
 - Transient `swstat` mid-change is normal (the scan has no setup delay); the runner settles
   before comparing.
 - Optional extension — per-block mux check: read the column-select lines (GP1–GP6 =
