@@ -72,8 +72,8 @@ fleet update):
 
 --no-devinfo-trigger: only devinfo from the TARGET itself (src == addr &&
 mode == 1) triggers a page push; all other devinfo packets are logged and
-ignored. Needed because a crash-looping neighbour (0x14 spammed BL devinfo
-~1/s) hijacked the flow: its devinfo re-triggered pushes and kept refreshing
+ignored. Needed because a neighbour stuck in its bootloader spams BL devinfo
+~1/s and hijacks the flow: its devinfo re-triggered pushes and kept refreshing
 last_tx, so the bounded-reset logic never ran and silent targets got ~300
 useless pushes instead of the 10-attempt skip.
 
@@ -456,7 +456,7 @@ class Flasher:
             self.sleep(US_DEVINFO)
             if self.no_devinfo_trigger and not (src == self.addr and mode == 1):
                 # field deviation: only target-own devinfo may push. Stray
-                # devinfo (crash-looping neighbour spamming ~1/s) used to
+                # devinfo (a neighbour in its bootloader spamming ~1/s) used to
                 # re-trigger pushes and starve the bounded-reset logic.
                 dbg("stray devinfo (src %02x) ignored: no-devinfo-trigger" % src)
             else:

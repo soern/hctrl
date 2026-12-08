@@ -717,7 +717,7 @@ def test_timeout_recovery_requests_crc():
 
 
 def test_lost_commit_ack_does_not_blank_page():
-    """Regression (live 0x2a, pages 26/55): bootloader blanks its page buffer
+    """Regression (live fleet, pages 26/55): bootloader blanks its page buffer
     after commit, so a bare commit re-send after a lost E_NONE ack erased the
     page. Host must re-push the page instead."""
     image = make_image(3)
@@ -1065,12 +1065,12 @@ def _devinfo_pkt(src, mode=1):
 
 def test_no_devinfo_trigger_stray_devinfo_cannot_hijack():
     """Flag on: devinfo from OTHER ids must not push; the bounded reset
-    logic then runs and exits 2. (On the live bus, a crash-looping 0x14
-    spammed stray devinfo ~1/s and starved exactly this logic: silent
-    targets got ~300 hijacked pushes instead of the 10-attempt skip.)"""
+    logic then runs and exits 2. (On the live bus a neighbour sitting in its
+    bootloader spammed stray devinfo ~1/s and starved exactly this logic:
+    silent targets got ~300 hijacked pushes instead of the 10-attempt skip.)"""
     clock = FakeClock()
     ser = FakeSerial(None, clock=clock, read_advance=3.0)
-    ser.rx.append(_devinfo_pkt(0x99))          # stray crash-looper devinfo
+    ser.rx.append(_devinfo_pkt(0x99))          # stray devinfo from another id
     f = bl.Flasher(0x42, b"\x00" * 256, ser, sleep=lambda s: None,
                    now=clock.time, no_devinfo_trigger=True, max_resets=2)
     assert run_flasher(f, timeout=10) == 2
