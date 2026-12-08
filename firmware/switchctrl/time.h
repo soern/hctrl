@@ -33,6 +33,7 @@ typedef struct time_task_ctx_s
 */
 void time_init();
 uint16_t time_get_ms();
+uint16_t time_get_mono_ms();   /* free-running, wraps after 65s */
 uint8_t time_get_qms();
 uint8_t time_get_s();
 uint8_t time_get_m();

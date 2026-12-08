@@ -127,6 +127,29 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 	{
 		if (hdr->id != ctx->my_addr)
 		{
+		#ifdef HOMECTRL_SNIFF_FOREIGN
+			/* not our packet, but it may be bootloader traffic of a neighbour.
+			 * expect_len is our own rx latch and stays untouched: we simply return
+			 * and re-evaluate on the next call, rxbuf keeps the partial packet. */
+			if (homectrl_sniff_candidate (hdr->type))
+			{
+				uint8_t sniff_len = homectrl_pktlen (hdr->type, ctx->rxbuf);
+
+				if (sniff_len > ctx->rxbuf_len)
+					return HCTRL_RX_DATA_NONE; /* not there yet, keep buffering */
+
+				/* full packet available: verify before we react to it.
+				 * a bogus "pseudo header" costs at most one packet of latency --
+				 * align_rxbuf shifts within rxbuf, it does not eat uart bytes. */
+				if (homectrl_crc_packet (ctx->rxbuf, sniff_len) == hdr->crc)
+				{
+					homectrl_foreign_pkt_hook (ctx, hdr);
+					_homectrl_reset_rxbuf (ctx);
+					return HCTRL_RX_DATA_NONE;
+				}
+				/* crc mismatch: not a real packet, fall through to realign */
+			}
+		#endif
 			_homectrl_align_rxbuf(ctx);
 
 			return HCTRL_RX_DATA_NONE;

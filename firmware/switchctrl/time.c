@@ -19,6 +19,7 @@
 #include "time.h"
 
 static volatile uint16_t time_ms;
+static volatile uint16_t mono_ms;   /* free-running, wraps every 65s. delta arithmetic is fine */
 static volatile uint8_t  time_s;
 static volatile uint8_t  time_m;
 static volatile uint8_t  time_h;
@@ -36,6 +37,7 @@ void time_init()
 	OCR0A = 250;
 
 	time_ms = 0;
+	mono_ms = 0;
 	time_s = 0;
 	time_m = 0;
 	time_h = 0;
@@ -57,6 +59,19 @@ uint16_t time_get_ms()
 	return time_ms;
 }
 
+/* free-running ms counter. time_get_ms() wraps every second and is therefore
+ * useless for timeouts longer than that. */
+uint16_t time_get_mono_ms()
+{
+	uint16_t rv;
+
+	cli();
+	rv = mono_ms;
+	sei();
+
+	return rv;
+}
+
 uint8_t time_get_m()
 {
 	return time_m;
@@ -74,6 +89,8 @@ uint16_t time_get_uptime_h()
 
 ISR(TIMER0_COMPA_vect)
 {
+	mono_ms++;
+
 	time_ms++;
 	if (time_ms < 1000)
 		return;

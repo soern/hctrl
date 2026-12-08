@@ -101,7 +101,12 @@ void ow_temp_tick(homectrl_ctx_t *ctx)
 	//
 	if (s != next_s)
 		return;
-	
+
+	/* neighbour is being flashed: hold the temperature packet back. the schedule
+	 * freezes (no counter updates), so the reading is delayed, not lost. */
+	if (swctrl_bus_is_quiet ())
+		return;
+
 	next_tx_cnt--;
 	next_s = s+1;
 
@@ -114,6 +119,8 @@ void ow_temp_tick(homectrl_ctx_t *ctx)
 	/* prepare */
 	if (next_tx_cnt == 1)
 	{
+		/* kick the conversions anyway -- they take a while and the result is read
+		 * out in the following round, which is not held back. */
 		onewire_skip_rom();
 		ds18B20_convert_t(0);
 		
@@ -135,6 +142,14 @@ void ow_temp_tick(homectrl_ctx_t *ctx)
 		uint8_t i;
 		uint8_t rv;
 		homectrl_pkt_temp_t pkt;
+
+		/* neighbour flashing: don't send. the next round re-triggers the conversion
+		 * and re-reads, so the measurement window has to stay open. */
+		if (swctrl_bus_is_quiet ())
+		{
+			next_tx_cnt = 1;
+			return;
+		}
 
 		pkt.len = ow_num_devs;
 		

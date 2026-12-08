@@ -81,6 +81,34 @@ void homectrl_fill_hdr (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr, homectrl_type_
  * @param hdr pointer to header (packet data)
  */
 void homectrl_finalize_packet (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr, homectrl_type_e type);
+/* sniff foreign (not-ours) packets. only compiled into switchctrl, see Makefile.
+ * switchctrl needs to notice bootloader traffic of a neighbour node and then
+ * keep its mouth shut for a while, so the flashing session is not disturbed. */
+#ifdef HOMECTRL_SNIFF_FOREIGN
+/* @description packet types that hold the bus for a while / signal an ongoing
+ * bootloader session. candidate for sniffing: they get buffered and CRC-checked. */
+static inline uint8_t homectrl_sniff_candidate (homectrl_type_e type)
+{
+	switch (type)
+	{
+		case ha_type_ctrl_rst:
+		case ha_bl485_init:
+		case ha_bl485_fill_page:
+		case ha_bl485_crc_page:
+		case ha_bl485_commit_page:
+		case ha_bl485_error:
+		case ha_bl485_boot:
+			return 1;
+		break;
+		default:
+		break;
+	}
+	return 0;
+}
+
+void homectrl_foreign_pkt_hook (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr);
+#endif /* HOMECTRL_SNIFF_FOREIGN */
+
 void homectrl_echo_packet (homectrl_ctx_t *ctx);
 
 void homectrl_tx_devinfo (homectrl_ctx_t *ctx, uint8_t bl_mode,

@@ -18,6 +18,9 @@
 
 #include "homectrl.h"
 
+#include <avr/interrupt.h>
+#include "time.h"
+
 /**** Switch config ***********
  *  --> README <--
  *
@@ -124,6 +127,16 @@ void swctrl_tick(homectrl_ctx_t *ctx)
 	/* fire status packet, set up next delta, switch prio if needed */
 	if (next_sw_tx <= time_delta)
 	{
+		/* neighbour is being flashed: the idle keepalive (prio 0) holds its mouth.
+		 * prio bursts (1..3) are switch press reporting and still go out -- we
+		 * accept the collision risk there. bookkeeping keeps running so the
+		 * keepalive cadence stays phase-stable. */
+		if (sw_prio_state == 0 && swctrl_bus_is_quiet ())
+		{
+			next_sw_tx = HOMECTRL_TX_INTERVAL_DFLT;
+			return;
+		}
+
 		if (sw_tx_packets < HOMECTRL_NUM_SW_REPEAT)
 		{
 			sw_tx_packets++;
@@ -154,5 +167,100 @@ void swctrl_tick(homectrl_ctx_t *ctx)
 	} else
 	{
 		next_sw_tx -= time_delta;
+	}
+}
+
+
+/**** bootloader-traffic holdback ********
+ *
+ * A neighbour node is being flashed over the same bus. The host<->target
+ * transactions (fill_page / commit_page) must not be disturbed, and some of
+ * them leave the bus looking idle for up to ~550ms while the target is busy
+ * (boot_program_page) or the host is pacing itself.
+ *
+ * So: on foreign bootloader traffic, hold back periodic transmissions for
+ * HOMECTRL_BL_QUIET_MS. Switch press reporting is exempt (see swctrl_tick).
+ */
+
+static uint16_t quiet_until_ms = 0;
+static volatile uint8_t quiet_armed = 0;
+
+uint8_t swctrl_bus_is_quiet (void)
+{
+	uint16_t now = time_get_mono_ms ();
+	uint16_t until;
+	uint8_t armed;
+
+	cli();
+	until = quiet_until_ms;
+	armed = quiet_armed;
+	sei();
+
+	if (!armed)
+		return 0;
+
+	/* signed compare: 16-bit wrap does the right thing for spans < 32768ms */
+	if ((int16_t) (now - until) >= 0)
+	{
+		quiet_armed = 0;
+		return 0;
+	}
+
+	return 1;
+}
+
+static void _swctrl_quiet_set (uint16_t hold_ms)
+{
+	cli();
+	quiet_until_ms = time_get_mono_ms () + hold_ms;
+	quiet_armed = 1;
+	sei();
+}
+
+/* called from homectrl_rx_handler() (common) when a foreign-addressed packet
+ * arrived and passed its CRC. only reaches here for the types listed in
+ * homectrl_sniff_candidate(). */
+void homectrl_foreign_pkt_hook (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr)
+{
+	uint16_t until;
+
+	(void) ctx;
+
+	switch (hdr->type)
+	{
+		/* session start, bulk traffic, page-end reply, commit (followed by the
+		 * 550ms flash write during which the target hears nothing), status
+		 * returns (commit -> next page / retransmit gaps). all of them re-arm. */
+		case ha_type_ctrl_rst:
+		case ha_bl485_init:
+		case ha_bl485_fill_page:
+		case ha_bl485_crc_page:
+		case ha_bl485_commit_page:
+		case ha_bl485_error:
+			_swctrl_quiet_set (HOMECTRL_BL_QUIET_MS);
+		break;
+
+		/* end of session, the host is done. only hold back for the target's
+		 * reboot settle time -- unless a longer hold is already running, in
+		 * which case there is probably another device behind this one. */
+		case ha_bl485_boot:
+			if (swctrl_bus_is_quiet ())
+			{
+				cli();
+				until = quiet_until_ms;
+				sei();
+
+				/* keep a longer hold if one is already running, clamp otherwise */
+				if ((int16_t) (time_get_mono_ms () - (uint16_t) (until - HOMECTRL_BL_TAIL_MS)) < 0)
+					_swctrl_quiet_set (HOMECTRL_BL_TAIL_MS);
+			} else
+			{
+				_swctrl_quiet_set (HOMECTRL_BL_TAIL_MS);
+			}
+		break;
+
+		default:
+			/* not a candidate type -- shouldn't happen */
+		break;
 	}
 }

@@ -81,6 +81,11 @@ void twi_temp_tick(homectrl_ctx_t *ctx)
 	if (s != next_s)
 		return;
 
+	/* neighbour is being flashed: hold the temp/hum/pres packet back. the schedule
+	 * freezes (no counter updates), so the reading is delayed, not lost. */
+	if (swctrl_bus_is_quiet ())
+		return;
+
 	next_tx_cnt--;
 	next_s = s+1;
 
@@ -93,6 +98,8 @@ void twi_temp_tick(homectrl_ctx_t *ctx)
 	/* prepare: kick a forced-mode conversion, read it back next second */
 	if (next_tx_cnt == 1)
 	{
+		/* conversion is kicked even while held back -- it takes a while and the
+		 * readout in the following round is what would collide. */
 		bme280_trigger();
 		return;
 	}
@@ -101,6 +108,14 @@ void twi_temp_tick(homectrl_ctx_t *ctx)
 		int16_t temp;
 		uint16_t hum, pres;
 		homectrl_pkt_hpt_t pkt;
+
+		/* neighbour flashing: don't send. keep the measurement window open, the
+		 * next round converts and reads again. */
+		if (swctrl_bus_is_quiet ())
+		{
+			next_tx_cnt = 1;
+			return;
+		}
 
 		if (!bme280_read (&temp, &hum, &pres))
 		{

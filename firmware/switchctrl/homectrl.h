@@ -32,6 +32,15 @@
 #define HOMECTRL_TX_INTERVAL_P2 421
 #define HOMECTRL_TX_INTERVAL_P3 3701
 
+/* a neighbour node is being flashed over RS485: shut up about periodic
+ * transmissions (keepalive swstat, temperature) so the flashing session is
+ * not disturbed. switch press events still go out -- that's deliberate. */
+#define HOMECTRL_BL_QUIET_MS 4000
+
+/* bl485_boot marks the end of a session. don't hold back for the full 4s
+ * afterwards, only for the target's reboot settle time. */
+#define HOMECTRL_BL_TAIL_MS 300
+
 /* number of repetitions per prio */
 #define HOMECTRL_NUM_SW_REPEAT 4
 #define HOMECTRL_NUM_PRIO_LEVELS 4
@@ -61,6 +70,13 @@ void swctrl_trigger_sw_update (homectrl_ctx_t *ctx);
 
 /* @description transmit current switch status packet */
 void swctrl_swstat_tx (homectrl_ctx_t *ctx);
+
+/* @description called from the foreign-packet sniff hook (common/homectrl_common.c).
+ * re-arms the holdback timer on bootloader traffic of a neighbour node. */
+void homectrl_foreign_pkt_hook (homectrl_ctx_t *ctx, homectrl_hdr_t *hdr);
+
+/* @description 1 while periodic transmissions are held back */
+uint8_t swctrl_bus_is_quiet (void);
 
 
 
