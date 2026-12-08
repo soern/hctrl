@@ -59,6 +59,7 @@ OBJDUMP       ?= avr-objdump
 ###FLASHCMD      ?= avrdude -c arduino -b 115200 -p $(MCU_TARGET) -P /dev/ttyUSB1 -U flash:w:$(OUT).hex
 #FLASHCMD      ?= avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB1 -U flash:w:$(OUT).hex
 FLASHCMD      ?= avrdude -c usbasp -p $(MCU_TARGET) -U flash:w:$(OUT).hex
+AVRDUDE       ?= avrdude -c usbasp -p $(MCU_TARGET)
 ERASECMD      ?= # avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB0 -e
 
 #############################################################################
@@ -73,6 +74,11 @@ clean:
 flash: $(OUT).hex
 	$(ERASECMD)
 	$(FLASHCMD)
+
+# dump all three fuse bytes at once (old avrdude lacks the virtual 'fuse'
+# type, so list them individually): lfuse hfuse efuse
+readfuses:
+	$(AVRDUDE) -U lfuse:r:-:h -U hfuse:r:-:h -U efuse:r:-:h
 
 		
 
