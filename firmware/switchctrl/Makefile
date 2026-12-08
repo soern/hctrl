@@ -25,8 +25,14 @@ MODULES += ../lib/bme280
 -include $(patsubst %, %/module.mk, $(MODULES))
 
 
-OBJ := $(patsubst %.c, %.o, $(filter %.c,$(SRC)))
-#OBJ = main.o # $(PROJECTNAME).o
+# Per-project object dir: module objects are compiled with project-specific
+# -D flags (e.g. -DHOMECTRL_SNIFF_FOREIGN). Sharing one in-tree object with
+# e.g. rs485boot (-DIS_BOOTLOADER) silently contaminates whichever image is
+# linked second. Everything lands under $(OBJDIR)/, module sources flattened
+# with their path prefix so names stay unique.
+OBJDIR := build
+objname = $(subst /,_,$(patsubst %.c,%.o,$(patsubst ../%,%,$(patsubst ../../%,%,$1))))
+OBJ := $(foreach s,$(SRC),$(OBJDIR)/$(call objname,$(s)))
 
 # hardware revision 
 HWREV         := 0
@@ -65,9 +71,10 @@ ERASECMD      ?= # avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB0 
 all: $(OUT).elf lst text eeprom
 
 clean:
-	rm -f $(OUT) *.o *.lst *.map *.hex *.bin *.srec
-	rm -f $(OBJ)
-	rm -f *.srec $(OUT).elf
+	rm -rf $(OBJDIR)
+	rm -f $(OUT) *.lst *.map *.hex *.bin *.srec
+	rm -f $(OUT).elf
+	rm -f $(SRC:.c=.o)  # legacy in-tree objects from pre-OBJDIR builds
 
 flash: $(OUT).hex
 	$(ERASECMD)
@@ -77,11 +84,17 @@ flash: $(OUT).hex
 
 #############################################################################
 # Building Rules 
-$(OUT).elf: $(OBJ)
+$(OBJDIR):
+	mkdir -p $(OBJDIR)
+
+$(OUT).elf: $(OBJ) | $(OBJDIR)
 	$(MCU_CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ #$(LIBS)
 
-%.o: %.c
-	$(MCU_CC) $(CFLAGS) -c $< -o $@ 
+define obj_rule
+$(OBJDIR)/$(call objname,$1): $1 | $(OBJDIR)
+	$$(MCU_CC) $$(CFLAGS) -c $$< -o $$@
+endef
+$(foreach s,$(SRC),$(eval $(call obj_rule,$(s))))
 
 %.o: %.S
 	$(MCU_AS) $(ASFLAGS) -o $@ $<
