@@ -92,13 +92,16 @@ def decode(pkt):
         stat = body[1:5]
         swbits = "".join(bits(b) for b in stat)
         parts += [f"ser={ser}", f"sw=[{swbits}]", f"stat={stat.hex(' ')}"]
-    elif ptype == 0xA5:  # temp: len + int16[8] (raw, 1/16 degC units)
+    elif ptype == 0xA5:  # temp: len + int16[8] (0.1 degC units, see ds18x20.c)
         n = body[0]
         vals = []
         for i in range(min(n, 8)):
             v = body[1 + 2 * i] | (body[2 + 2 * i] << 8)
             sv = v - 65536 if v > 32767 else v
-            vals.append(f"{sv / 16.0:+.2f}C")
+            # 1-Wire already arrives in 0.1 degC (ds18x20.c: (temp * 10) >> 4),
+            # unlike 0xA6/BME280 which is 1/16 degC. Dividing by 16 here read
+            # every 1-Wire temperature 1.6x low.
+            vals.append(f"{sv / 10.0:+.2f}C")
         parts += [f"sensors={n}", " ".join(vals) if vals else "(no data)"]
     elif ptype == 0xA6:  # temp_hum: hum(u16) pres(u16) temp(i16)
         hum = body[0] | (body[1] << 8)
