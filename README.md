@@ -21,7 +21,7 @@ needed after initial setup. The bootloader can be replaced over the bus too.
 | `firmware/relaisctrl/` | Relais/dimmer node. **Does not build** (missing `usart.h` from a retired driver). |
 | `firmware/rs485boot/` | `nakkaloader485` bootloader. Wiring + fuses in its README. |
 | `firmware/blupdater/` | App that replaces the bootloader over RS485. |
-| `firmware/lib/` | Drivers: `1wire`, `uart`, `twi` (submodule), `bme280`. `1wire.trash/` and `old-uart/` are dead — do not build against them. |
+| `firmware/lib/` | Drivers: `1wire`, `uart`, `twi` (submodule), `bme280`. |
 | `host/mdrop2/` | RS485→MQTT bridge (Python, asyncio). Current implementation. |
 | `host/mdrop/` | Original C bridge. Legacy, kept for reference. |
 | `host/bootloaderctrl/` | C flasher. Superseded by `tools/bootloaderctrl.py`. |

@@ -16,8 +16,7 @@ firmware/
   switchctrl/   switch-matrix node (+ BME280)
   relaisctrl/   relais/dimmer node — BROKEN, does not build
   rs485boot/    RS485 bootloader (bench/fuse notes inside)
-  lib/          drivers: 1wire, uart, twi (submodule), bme280;
-                1wire.trash/ and old-uart/ are DEAD — don't build against them
+  lib/          drivers: 1wire, uart, twi (submodule), bme280
 host/        mdrop (RS485→MQTT bridge), bootloaderctrl (C, legacy — superseded
              by tools/bootloaderctrl.py), host_crc8
 tools/       rs485_logger.py, rp2040_switch_test.py, rp2040/ (simulator + runbook),
