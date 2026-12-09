@@ -32,7 +32,7 @@ below) or the bootloader never runs on reset. Outputs: `nakkaloader485.hex`
 
 ### BOOTSZ / BOOTRST fuses (HFUSE)
 
-| HFUSE bits 3:2 (BOOTSZ1:0) | boot size   | reset vector (word) | reset vector (byte) |
+| HFUSE bits 2:1 (BOOTSZ1:0) | boot size   | reset vector (word) | reset vector (byte) |
 |----------------------------|-------------|---------------------|---------------------|
 | 00                         | 2048 words  | 0x3800              | **0x7000**          |
 | 01                         | 1024 words  | 0x3C00              | **0x7800**          |
@@ -47,10 +47,13 @@ bench-verified wrong, see below.)
 is the "THE ADDRESS IN THE FUCKING DATASHEET IS A WORD ADDRESS!!!" comment.)
 
 Other HFUSE bits: bit 0 = BOOTRST (0 = programmed = reset vector in boot
-section), bit 4 = EESAVE, bit 5 = SPIEN (**keep 0** or you lose ISP and brick
-the recovery path). Handy full bytes: `0xD0` = BOOTSZ 00 + BOOTRST on (vector
-0x7000), `0xD4` = BOOTSZ 01 + BOOTRST on (vector 0x7800, too small for this BL), `0xD1` = BOOTRST
-off (reset at 0x0000, no bootloader).
+section), bit 3 = EESAVE (0 = EEPROM survives chip erase), bit 4 = WDTON,
+bit 5 = SPIEN (**keep 0** or you lose ISP and brick the recovery path), bit 6 =
+DWEN, bit 7 = RSTDISBL. Handy full bytes (with EESAVE programmed, like the bench
+chip): `0xD0` = BOOTSZ 00 + BOOTRST on (vector 0x7000, the only one that holds this
+BL), `0xD2` = BOOTSZ 01 (0x7800), `0xD4` = BOOTSZ 10 (0x7C00), `0xD6` = BOOTSZ 11
+(0x7E00); `0xD1`/`0xD3`/`0xD5`/`0xD7` = same sizes with BOOTRST off (reset at
+0x0000, no bootloader).
 
 Check/set (USBasp):
 
@@ -63,8 +66,8 @@ Bench note (2026-12-08, re-verified): bench AVR has hfuse `0xD0`. A BL linked at
 0x6000 does **not** run on reset (watchdog/DTR reset goes straight to the app: the
 reset vector is 0x7000, empty flash executes as NOPs and wraps into the app). The BL
 linked at 0x7000 boots (devinfo `mode=1`) and flashes the app fine. The earlier
-"0xD4 + BL@0x7000 never produced devinfo" is explained too: 0xD4 is BOOTSZ=01, whose
-vector is 0x7800. Truth table: `tmp/bench/bootsz-truth-table.md`. On any chip, still
+"0xD4 + BL@0x7000 never produced devinfo" is explained too: 0xD4 is BOOTSZ=10, whose
+vector is 0x7C00. Truth table: `tmp/bench/bootsz-truth-table.md`. On any chip, still
 verify empirically: write the BL, set the fuse, reset, watch for devinfo `mode=1`.
 
 ## Flashing the bootloader (ISP)
@@ -106,6 +109,10 @@ not on the bus). Any bus adapter can TX and RX; flash through one of those.
 the AVR, and never send through it — the firmware owns that UART.
 Identify ports by role, not by `/dev/ttyUSBn` (names move on re-plug): see
 [doc/serial-ports.md](../../doc/serial-ports.md).
+
+## Updating the bootloader itself
+
+See [firmware/blupdater/README.md](../blupdater/README.md) (interim updater app + SPM trampoline; `tools/blupdate.py`). A BL image must end below 0x7F80.
 
 ## Programming the app over RS485
 

@@ -155,6 +155,14 @@ uint8_t homectrl_rx_handler (homectrl_ctx_t *ctx)
 			return HCTRL_RX_DATA_NONE;
 		}
 
+	#ifndef IS_BOOTLOADER
+		/* variable-length types carry their length in rxbuf[4]: don't evaluate it
+		 * before that byte has actually arrived (the stale byte would be used) */
+		if ((hdr->type == ha_type_dbg || hdr->type == ha_type_dbg_str)
+			&& ctx->rxbuf_len <= sizeof(homectrl_hdr_t))
+			return HCTRL_RX_DATA_NONE;
+	#endif
+
 		ctx->expect_len = homectrl_pktlen (hdr->type, ctx->rxbuf);
 		
 		/* unknown packet type */
@@ -244,7 +252,10 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 		case ha_type_dbg_str:
 		{
 			uint8_t p_len = _HA_HDR_SIZE(homectrl_pkt_dbg_t);
-			p_len += ((homectrl_pkt_dbg_t *) hdr)->len;
+			uint8_t d_len = ((homectrl_pkt_dbg_t *) hdr)->len;
+			if (d_len > sizeof(((homectrl_pkt_dbg_t *) 0)->data))
+				return 0; /* lying length: treat as unknown, don't wait for bytes that never fit */
+			p_len += d_len;
 			return p_len;
 		}
 		break;
@@ -262,6 +273,10 @@ uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 		
 		case ha_type_dbg_echo_reply:
 		case ha_type_dbg_echo_rq:	return sizeof(homectrl_pkt_dbg_echo_t);
+
+		case ha_bl485_crc_flash_rq:	return sizeof(bl485_crc_flash_rq_t);
+		case ha_bl485_crc_flash:	return sizeof(bl485_crc_flash_t);
+		case ha_bl485_copy:		return sizeof(bl485_copy_t);
 		
 	#endif
 		case ha_type_ctrl_rst:		return sizeof(homectrl_pkt_ctrl_rst_t);

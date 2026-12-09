@@ -44,6 +44,7 @@ TYPE_NAMES = {
     0xC0: "CTRL_RST", 0xD1: "DEVINFO",
     0xB1: "BL485_INIT", 0xB7: "BL485_BOOT", 0xBE: "BL485_ERROR",
     0xBF: "BL485_FILL_PAGE", 0xBC: "BL485_CRC_PAGE", 0xB0: "BL485_COMMIT_PAGE",
+    0xB3: "BL485_CRC_FLASH_RQ", 0xB4: "BL485_CRC_FLASH", 0xB6: "BL485_COPY",
 }
 
 # fixed packet lengths from homectrl_pktlen() (hdr=4, pre/id/type/crc)
@@ -51,9 +52,25 @@ FIXED_LEN = {
     0x5A: 9, 0xA5: 21, 0xA6: 10, 0xB5: 13, 0xB2: 7, 0xBD: 6,
     0xFE: 12, 0xFA: 12, 0xC0: 5, 0xD1: 11,
     0xB1: 4, 0xB7: 4, 0xBE: 5, 0xBF: 15, 0xBC: 6, 0xB0: 4,
+    0xB3: 6, 0xB4: 8, 0xB6: 9,
 }
 # variable-length types: length = 4 + 1(len byte) + payload
 VARIABLE_LEN = {0xF6, 0xFC}
+
+
+BOOTSZ_BASE = {0: 0x7000, 1: 0x7800, 2: 0x7C00, 3: 0x7E00}  # atmega328p, byte addr
+
+
+def decode_blinfo(pl):
+    """blupdater report: tag lfuse hfuse efuse lock bl_base(u16) used_end(u16) tramp upd stage"""
+    lf, hf, ef, lk = pl[1], pl[2], pl[3], pl[4]
+    base = pl[5] | (pl[6] << 8)
+    used = pl[7] | (pl[8] << 8)
+    bootsz = (hf >> 1) & 3  # HFUSE bits 2:1
+    return (f"BLINFO lfuse=0x{lf:02x} hfuse=0x{hf:02x} efuse=0x{ef:02x} lock=0x{lk:02x} "
+            f"BOOTSZ={bootsz:02b} BOOTRST={'on' if not hf & 1 else 'OFF'} bl_base=0x{base:04x} "
+            f"used_end=0x{used:04x} tramp=v{pl[9]} updater=v{pl[10]}"
+            + (f" stage_page={pl[11]}" if len(pl) > 11 else ""))
 
 
 def crc8(data):
@@ -117,7 +134,13 @@ def decode(pkt):
         parts.append("str=" + repr(body[1:1 + n].decode("ascii", "replace")))
     elif ptype == 0xFC:  # dbg: len + raw payload
         n = body[0]
-        parts += [f"len={n}", body[1:1 + n].hex(" ")]
+        pl = body[1:1 + n]
+        if n >= 11 and pl[0] == 0xF0:  # blupdater fuse/boot report (homectrl_blinfo_t)
+            parts.append(decode_blinfo(pl))
+        elif n >= 1 and pl[0] == 0xF1:
+            parts += ["BLINFO query"]
+        else:
+            parts += [f"len={n}", pl.hex(" ")]
     elif ptype in (0xFE, 0xFA):  # echo rq/reply: data[8]
         parts.append(f"data={body[:8].hex(' ')}")
     elif ptype == 0xC0:  # ctrl_rst: magic byte
@@ -141,6 +164,12 @@ def decode(pkt):
         parts.append(f"errornum={body[0]}")
     elif ptype == 0xBC:  # bl485 crc_page
         parts.append(f"crc16=0x{body[0] | (body[1] << 8):04x}")
+    elif ptype == 0xB3:  # bl485 crc_flash_rq: page
+        parts.append(f"page={body[0] | (body[1] << 8)}")
+    elif ptype == 0xB4:  # bl485 crc_flash: page crc16
+        parts += [f"page={body[0] | (body[1] << 8)}", f"crc16=0x{body[2] | (body[3] << 8):04x}"]
+    elif ptype == 0xB6:  # bl485 copy: src dst count
+        parts += [f"src={body[0] | (body[1] << 8)}", f"dst={body[2] | (body[3] << 8)}", f"count={body[4]}"]
     elif ptype in (0xB1, 0xB7, 0xB0):
         pass  # header-only packets
 

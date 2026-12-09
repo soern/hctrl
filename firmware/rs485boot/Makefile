@@ -1,7 +1,7 @@
 PROJECTNAME = nakkaloader485
 
-FW_VER_MINOR := 1
-FW_VER_MAJOR := 0
+FW_VER_MINOR := 3
+FW_VER_MAJOR := 1
 
 # timeout in seconds
 BL_TIMEOUT_S := 10
@@ -70,13 +70,26 @@ ERASECMD      ?= # avrdude -c arduino -b 57600 -p $(MCU_TARGET) -P /dev/ttyUSB0 
 
 #############################################################################
 # Rules
-all: $(OUT).elf lst text eeprom
+all: $(OUT).elf lst text eeprom check variant
 
 clean:
 	rm -rf $(OBJDIR)
 	rm -f $(OUT) *.lst *.map *.hex *.bin *.srec
 	rm -f $(OUT).elf
 	rm -f $(SRC:.c=.o)  # legacy in-tree objects from pre-OBJDIR builds
+
+# the last flash page (0x7F80) belongs to the blupdater's SPM trampoline and must
+# never be part of a BL image; the image must also fit the chosen BOOTSZ window.
+# a violation fails the build instead of shipping a brick.
+BLS_LIMIT := 0x7F80
+check: $(OUT).bin
+	@sz=`stat -c%s $(OUT).bin`; end=$$(( $(BOOT_SECTION_START) + sz )); \
+	 test $$end -le $$(( $(BLS_LIMIT) )) || { echo "FAIL: BL ends at $$end, past $(BLS_LIMIT) (trampoline page)"; exit 1; }; \
+	 echo "check ok: BL $$sz B at $(BOOT_SECTION_START)..$$end"
+
+# per-base binary for the host-side BOOTSZ -> image selection (tools/blupdate.py)
+variant: $(OUT).bin
+	cp $(OUT).bin $(OUT)_$(BOOT_SECTION_START).bin
 
 flash: $(OUT).hex
 	$(ERASECMD)
