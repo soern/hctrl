@@ -11,6 +11,10 @@ HOMECTRL_PREAMBLE = 0xAA
 HOMECTRL_RX_BUF_SIZE = 130  # sizeof(homectrl_pkt_dbg_str_t)
 HOMECTRL_ADDR_BCAST = 0xFF
 
+# dbg payload tags (data[0] inside ha_type_dbg packets), see common/protocol.h
+HA_DBG_TAG_FWVER = 0xFE      # fw version report (target -> host)
+HA_DBG_TAG_FWVER_RQ = 0xFF   # fw version report request (host -> target)
+
 # Packet types enum
 class HomectrlTypeE(enum.IntEnum):
     ha_type_swstat = 0x5a

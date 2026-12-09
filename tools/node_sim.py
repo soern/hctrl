@@ -201,6 +201,10 @@ class SimNode:
     def _h_app(self, t, pkt):
         if t == 0xC0 and pkt[4] == (self.addr ^ 0x59):
             self.reset()
+        elif t == 0xFC and pkt[4] >= 1 and pkt[5] == 0xFF:
+            # FWVER report request -> version + fake git hash (clean tree)
+            d = bytes([0xFE, 1, 2]) + struct.pack("<I", 0xDEADBEEF)
+            self._send(0xFC, bytes([len(d)]) + d)
 
     def _h_bl(self, t, pkt):
         # firmware/rs485boot/nl485_main.c, incl. its missing bounds checks

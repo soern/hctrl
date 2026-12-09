@@ -242,6 +242,35 @@ void homectrl_tx_devinfo (homectrl_ctx_t *ctx, uint8_t bl_mode,
 #endif
 }
 
+/* FW_GIT_HASH comes from the generated build/gitver.h (see the Makefiles).
+ * Fallback for trees that don't generate it (e.g. rs485boot): unknown. */
+#ifndef FW_GIT_HASH
+#define FW_GIT_HASH 0xFFFFFFFFU
+#endif
+
+/* fw version report: [len=7, HA_DBG_TAG_FWVER, major, minor, hash LE].
+ * switchctrl + blupdater only; the real bootloader doesn't answer this. */
+void homectrl_tx_fwver (homectrl_ctx_t *ctx)
+{
+#ifdef HOMECTRL_ON_MCU
+	#ifndef IS_BOOTLOADER
+	homectrl_pkt_dbg_t pkt;
+
+	pkt.len = 7;
+	pkt.data[0] = HA_DBG_TAG_FWVER;
+	pkt.data[1] = FW_VER_MAJOR;
+	pkt.data[2] = FW_VER_MINOR;
+	pkt.data[3] = (FW_GIT_HASH) & 0xFF;
+	pkt.data[4] = ((FW_GIT_HASH) >> 8) & 0xFF;
+	pkt.data[5] = ((FW_GIT_HASH) >> 16) & 0xFF;
+	pkt.data[6] = ((FW_GIT_HASH) >> 24) & 0xFF;
+
+	homectrl_finalize_packet (ctx, &pkt.hdr, ha_type_dbg);
+	homectrl_tx_packet ((uint8_t *) &pkt, _HA_HDR_SIZE(homectrl_pkt_dbg_t) + pkt.len);
+	#endif
+#endif
+}
+
 uint8_t homectrl_pktlen (homectrl_type_e in_type, uint8_t *pkt)
 {
 	homectrl_hdr_t *hdr = (homectrl_hdr_t *) pkt;

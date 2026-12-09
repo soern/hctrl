@@ -591,6 +591,8 @@ int main (void)
 			case ha_type_dbg:
 				if (((dbg_pkt_t *) ctx.rxbuf)->len >= 1 && ((dbg_pkt_t *) ctx.rxbuf)->data[0] == HA_DBG_TAG_BLINFO_RQ)
 					tx_blinfo (&ctx);
+				else if (((dbg_pkt_t *) ctx.rxbuf)->len >= 1 && ((dbg_pkt_t *) ctx.rxbuf)->data[0] == HA_DBG_TAG_FWVER_RQ)
+					homectrl_tx_fwver (&ctx);
 				else if (((dbg_pkt_t *) ctx.rxbuf)->len >= 4 && ((dbg_pkt_t *) ctx.rxbuf)->data[0] == DBG_TAG_RD_RQ)
 					tx_rd (&ctx, ((dbg_pkt_t *) ctx.rxbuf)->data);
 #ifdef B0_GADGET

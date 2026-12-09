@@ -52,6 +52,8 @@ DEFS          ?= -DF_CPU=16000000 -DHWREV=$(HWREV) -DUART_RX_BUFFER_SIZE=16 -DUA
 DEFS          +=  -DFW_VER_MINOR=$(FW_VER_MINOR) -DFW_VER_MAJOR=$(FW_VER_MAJOR)
 # neighbour bootloader traffic holdback; only this firmware wants it
 DEFS          +=  -DHOMECTRL_SNIFF_FOREIGN
+# build/gitver.h carries FW_GIT_HASH; force-included so any TU can use it
+DEFS          +=  -include $(OBJDIR)/gitver.h
 LIBPARAMS     :=  $(addprefix -I,$(LIBS))
 CFLAGS        += -mmcu=$(MCU_TARGET) $(OPTIMIZE) $(WARNINGS) $(DEFS) -I. $(LIBPARAMS)
 ASFLAGS	      += -mmcu=avr5
@@ -87,11 +89,34 @@ flash: $(OUT).hex
 $(OBJDIR):
 	mkdir -p $(OBJDIR)
 
+# gitver.h: firmware git identity. Regenerated on every build, but only
+# rewritten when the value changed, so incremental builds stay incremental.
+# (A plain -D flag would go stale: objects only rebuild when their .c changes,
+# and a commit touching no source would keep the old hash baked in.)
+# dirty = tracked changes only; untracked files never count. not a git
+# checkout -> 0xFFFFFFFF (unknown).
+GITVER := $(OBJDIR)/gitver.h
+
+$(GITVER):
+	@mkdir -p $(OBJDIR)
+	@h=$$(git rev-parse --short=8 HEAD 2>/dev/null || true); \
+	if [ -n "$$h" ]; then \
+		v=$$((0x$$h)); \
+		if [ -n "$$(git status --porcelain --untracked-files=no)" ]; then \
+			v=$$(( (v & 0xFFFFFFF0) | 0xC )); \
+		fi; \
+	else \
+		v=4294967295; \
+	fi; \
+	printf '#define FW_GIT_HASH 0x%08XU\n' $$v > $(GITVER).tmp; \
+	cmp -s $(GITVER).tmp $(GITVER) 2>/dev/null || mv $(GITVER).tmp $(GITVER); \
+	rm -f $(GITVER).tmp
+
 $(OUT).elf: $(OBJ) | $(OBJDIR)
 	$(MCU_CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ #$(LIBS)
 
 define obj_rule
-$(OBJDIR)/$(call objname,$1): $1 | $(OBJDIR)
+$(OBJDIR)/$(call objname,$1): $1 $(GITVER) | $(OBJDIR)
 	$$(MCU_CC) $$(CFLAGS) -c $$< -o $$@
 endef
 $(foreach s,$(SRC),$(eval $(call obj_rule,$(s))))

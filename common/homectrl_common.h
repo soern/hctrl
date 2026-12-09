@@ -114,6 +114,8 @@ void homectrl_echo_packet (homectrl_ctx_t *ctx);
 void homectrl_tx_devinfo (homectrl_ctx_t *ctx, uint8_t bl_mode,
 	uint8_t uptime_s, uint8_t uptime_m, uint16_t uptime_h);
 
+void homectrl_tx_fwver (homectrl_ctx_t *ctx);
+
 void homectrl_tx_packet (uint8_t *data, uint8_t len);
 
 /* generate reset packet and magic */

@@ -73,6 +73,14 @@ typedef enum __attribute__ ((__packed__))
 #define HA_DBG_TAG_BLINFO     0xF0  /* target -> host, see homectrl_blinfo_t */
 #define HA_DBG_TAG_BLINFO_RQ  0xF1  /* host -> target: send a BLINFO report now */
 
+/* firmware version report and query ride on ha_type_dbg, data[0] = tag.
+ * payload: [len=7, tag, ver_major, ver_minor, hash[4]]. hash = the 8-hex-char
+ * `git rev-parse --short=8 HEAD` value as LE uint32; dirty tree -> low nibble
+ * of byte 0 forced to 0xC (hosts render '+'); 0xFFFFFFFF = unknown.
+ * NOTE: 0xF2..0xFD are taken by blupdater diagnostics -- don't reuse. */
+#define HA_DBG_TAG_FWVER      0xFE  /* target -> host: fw version report */
+#define HA_DBG_TAG_FWVER_RQ   0xFF  /* host -> target: send a FWVER report now */
+
 /* bl485_error codes of the blupdater (0x00 = ok; 0xEC is the BL's crc error) */
 #define BL485_E_OK         0x00
 #define BL485_E_PROTECTED  0x01  /* page not writable via commit (updater/BLS/trampoline) */

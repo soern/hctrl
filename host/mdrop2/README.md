@@ -38,6 +38,10 @@ The daemon publishes messages to MQTT using the same topic structure as mdrop:
 - **Temperature**: `rs485/{device_id:02x}/temperature/{sensor_index}`
   - Values: Temperature in Celsius as float string (e.g., `"23.4500"`)
 
+- **Firmware version** (only after a FWVER query, e.g. `tools/fwver.py`):
+  `rs485/{device_id:02x}/fwver`
+  - Value: JSON, e.g. `{"major": 1, "minor": 2, "git": "ab12cd3+"}` (`+` = dirty tree, `unknown` = built outside git)
+
 ## Protocol
 
 The daemon implements the homeautomation protocol defined in `common/protocol.h` and `common/homectrl_common.h`:

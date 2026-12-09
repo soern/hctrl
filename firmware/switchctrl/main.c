@@ -223,7 +223,25 @@ int main(void)
 			twi_temp_tick(&ctx);
 		else
 			ow_temp_tick(&ctx);
-		homectrl_rx_handler(&ctx);
+
+		/* the common handler leaves the packet in rxbuf and returns READY for
+		 * types it doesn't handle (dbg), WITHOUT resetting expect_len/rxbuf --
+		 * we have to do it ourselves or the next packet mis-frames. */
+		if (homectrl_rx_handler(&ctx) == HCTRL_RX_DATA_READY)
+		{
+			homectrl_hdr_t *hdr = (homectrl_hdr_t *) ctx.rxbuf;
+
+			if (hdr->type == ha_type_dbg)
+			{
+				homectrl_pkt_dbg_t *dbg = (homectrl_pkt_dbg_t *) ctx.rxbuf;
+
+				if (dbg->len >= 1 && dbg->data[0] == HA_DBG_TAG_FWVER_RQ)
+					homectrl_tx_fwver (&ctx);
+			}
+
+			ctx.expect_len = 0;
+			_homectrl_reset_rxbuf(&ctx);
+		}
 
 		wdt_reset();
 	}

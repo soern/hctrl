@@ -27,6 +27,8 @@ NUL
 *.s
 # Auto-generated dependency dirs
 .dep/
+# Generated build dirs (switchctrl/blupdater gitver.h etc.)
+build/
 # ---- Host tool binaries (build outputs, not sources) ----
 host/bootloaderctrl/bootloaderctrl
 

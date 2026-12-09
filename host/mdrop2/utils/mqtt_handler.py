@@ -7,10 +7,11 @@ from ctypes import sizeof
 from .protocol_ctypes import (
     HomectrlHdr, HomectrlPktSwstat, HomectrlPktTemp, HomectrlPktHpt, HomectrlTypeE,
     HomectrlPktRelaisSet, HomectrlPktRelaisStat, HomectrlPktDevinfo,
-    HomectrlPktDbgStr
+    HomectrlPktDbgStr, HA_DBG_TAG_FWVER
 )
 from .crc8 import crc8_packet
 import asyncio
+import json
 import sys
 try:
     from aiomqtt import Client
@@ -328,6 +329,26 @@ class MqttHandler:
             print(f"Temp/hum/press report id = {dev:02x}, "
                   f"{temp_value:.4f} C, {hum_value:.4f} %, {pres_value:.4f} hPa")
     
+    async def handle_fwver(self, packet_bytes: bytes):
+        """FWVER report (dbg tag 0xFE): [len, tag, major, minor, hash[4] LE].
+
+        hash = git rev-parse --short=8 as LE uint32; low nibble 0xC marks a
+        dirty tree (rendered '+'); 0xFFFFFFFF = unknown."""
+        off = sizeof(HomectrlHdr) + 1  # skip len byte
+        major = packet_bytes[off + 1]
+        minor = packet_bytes[off + 2]
+        h = int.from_bytes(packet_bytes[off + 3:off + 7], "little")
+        if h == 0xFFFFFFFF:
+            git = "unknown"
+        else:
+            git = "%08x" % h
+            if h & 0xF == 0xC:
+                git = git[:-1] + "+"
+        payload = json.dumps({"major": major, "minor": minor, "git": git})
+        topic = f"rs485/{packet_bytes[1]:02x}/fwver"
+        await self.publish(topic, payload)
+        print(f"Firmware version: src {packet_bytes[1]:02x}, {major}.{minor}, git {git}")
+
     async def handle_packet(self, packet_bytes: bytes, port_name: str = None, crc_ok: bool = True):
         """
         Handle a parsed packet and forward to MQTT if applicable.
@@ -412,6 +433,9 @@ class MqttHandler:
                     if pkt_type == HomectrlTypeE.ha_type_dbg_str:
                         dbg_str = packet_bytes[sizeof(HomectrlHdr)+1:sizeof(HomectrlHdr)+1+pkt_len].decode('utf-8', errors='ignore')
                         print(f"Debug message: '{dbg_str}'")
+                    elif pkt_len >= 7 and packet_bytes[sizeof(HomectrlHdr)+1] == HA_DBG_TAG_FWVER:
+                        # FWVER report: [len, tag, major, minor, hash[4] LE]
+                        await self.handle_fwver(packet_bytes)
                     else:
                         print(f"Debug data: {packet_bytes[sizeof(HomectrlHdr)+1:sizeof(HomectrlHdr)+1+pkt_len].hex()}")
 
