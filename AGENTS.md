@@ -4,7 +4,7 @@
 
 `hctrl` is a home-automation system: **AVR ATmega328p** nodes on a shared **RS485 bus**
 speaking the "homectrl" binary protocol. Bare-metal C firmware per node (`switchctrl`,
-`relaisctrl`, RS485 bootloader `rs485boot`), host-side C tools, and Python test tooling
+RS485 bootloader `rs485boot`), host-side C tools, and Python test tooling
 (bus logger, RP2040 switch simulator). `switchctrl` reads a BME280 over I²C with a
 1-Wire fallback.
 
@@ -14,7 +14,6 @@ speaking the "homectrl" binary protocol. Bare-metal C firmware per node (`switch
 common/      shared protocol layer, compiled into firmware AND host tools
 firmware/
   switchctrl/   switch-matrix node (+ BME280)
-  relaisctrl/   relais/dimmer node — BROKEN, does not build
   rs485boot/    RS485 bootloader (bench/fuse notes inside)
   lib/          drivers: 1wire, uart, twi (submodule), bme280
 host/        mdrop (RS485→MQTT bridge), bootloaderctrl (C, legacy — superseded
@@ -60,6 +59,8 @@ No top-level Makefile; each firmware/host dir builds standalone.
   storage, capture comparisons, plan drafts — nothing temporary belongs in the repo
   root or tracked dirs.
 
-## Known-broken
+## Parked
 
-- `firmware/relaisctrl` does not build (missing vendored lib). Pre-existing — don't fix as drive-by work.
+- `firmware/relaisctrl` (relais/dimmer node) was removed from main — it hadn't built
+  in ages (missing vendored lib). It lives on branch `park/relaisctrl`; don't
+  resurrect it as drive-by work.

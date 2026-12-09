@@ -6,7 +6,7 @@ speaking the "homectrl" binary protocol. Nodes read wall switches and sensors; t
 similar systems consume it.
 
 ```
-[switchctrl] [switchctrl] [relaisctrl] ... ── RS485 bus ── [USB adapter] ── mdrop2 ── MQTT
+[switchctrl] [switchctrl] ... ── RS485 bus ── [USB adapter] ── mdrop2 ── MQTT
 ```
 
 Nodes are flashed over the bus itself (`nakkaloader485` bootloader), no ISP adapter
@@ -18,7 +18,6 @@ needed after initial setup. The bootloader can be replaced over the bus too.
 |---|---|
 | `common/` | Protocol layer: packed structs, CRC8. Compiled into firmware *and* host tools. `protocol.h` is the spec; multibyte fields are little-endian. |
 | `firmware/switchctrl/` | Switch-matrix node, BME280 over I²C with 1-Wire (DS18x20) fallback. |
-| `firmware/relaisctrl/` | Relais/dimmer node. **Does not build** (missing `usart.h` from a retired driver). |
 | `firmware/rs485boot/` | `nakkaloader485` bootloader. Wiring + fuses in its README. |
 | `firmware/blupdater/` | App that replaces the bootloader over RS485. |
 | `firmware/lib/` | Drivers: `1wire`, `uart`, `twi` (submodule), `bme280`. |
